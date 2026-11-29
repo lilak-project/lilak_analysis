@@ -579,6 +579,9 @@ def _atoi(t: str) -> int:
     return int(m.group()) if m else 0
 
 
+RUN_NO_RX = re.compile(r"run_(\d+)")
+
+
 def search_mfm(paths: list, run: int) -> list:
     """LKRun::SearchRunFiles with `mfm`: run_NNNN… files in the input paths, not their sidecars."""
     out = []
@@ -588,8 +591,10 @@ def search_mfm(paths: list, run: int) -> list:
         except OSError:
             continue
         for f in names:
-            if f.startswith("run_") and ".mfm_event_index" not in f and ".mfm_event_ranges.json" not in f \
-                    and not os.path.isdir(os.path.join(d, f)) and _atoi(f[5:9]) == run:
+            # Every digit right after "run_" is the run (leading 0s aside, any length): LILAK's rule since 2026-11-25.
+            m = RUN_NO_RX.match(f)
+            if m and int(m.group(1)) == run and ".mfm_event_index" not in f and ".mfm_event_ranges.json" not in f \
+                    and not os.path.isdir(os.path.join(d, f)):
                 out.append(os.path.join(d, f))
     return out
 
@@ -726,6 +731,22 @@ BAD_RX = re.compile(r"^.*(?:\bError\b|\bERROR\b|[Ff]ailed|does not exist|Segment
 HARMLESS_RX = re.compile(r"TGeoManager::SetMaxThreads")   # ROOT says it on every LILAK start
 
 
+RUN_WHY = "lilak flow가 실행할 때 입력을 읽고 출력을 쓰는 곳"
+
+
+def unapproved(files: dict | None) -> str:
+    """The first folder an Init or Run would read or write that the portal does not let this service
+    use: the output's folder, the folders an mfm search looks in, the input files' folders. '' when all may."""
+    f = files or {}
+    look = [(f.get("outdir") or {}).get("path")]
+    look += [d.get("path") for d in (f.get("search") or {}).get("dirs") or [] if d.get("exists")]
+    look += [str(Path(i.get("full") or i.get("path") or "").parent) for i in f.get("inputs") or [] if i.get("exists")]
+    for d in dict.fromkeys(x for x in look if x):
+        if not reach(d, RUN_WHY):
+            return d
+    return ""
+
+
 @app.post("/api/flow/exec")
 def exec_start(body: dict = Body(...), _: dict = Depends(manager)) -> dict:
     p, mode = item_path(body.get("id")), str(body.get("mode") or "")
@@ -734,6 +755,13 @@ def exec_start(body: dict = Body(...), _: dict = Depends(manager)) -> dict:
     for r in _runs.values():
         if r["id"] == body.get("id") and r["proc"].poll() is None:
             raise HTTPException(409, say("이 파일은 이미 돌고 있습니다.", "This file is running already."))
+    # The folders it reads and writes, the portal's yes for each (asked now, not when the board opens).
+    item = str(body.get("id"))
+    files = checked(((_graphs.get(item) or (None, None))[1] or _draw(p)).get("files"))
+    bad = unapproved(files)
+    if bad:
+        raise HTTPException(403, say(f"이 경로는 포털에서 승인되지 않았습니다: {bad} — 매니저가 계정 메뉴의 '바깥 경로'에서 승인하면 실행할 수 있습니다.",
+                                     f"This path is not approved by the portal: {bad} — a manager approves it on the account menu's Outside paths, then it runs."))
     rid = datetime.now().strftime("%Y%m%d-%H%M%S-") + os.urandom(3).hex()
     out = DATA / "runs"
     out.mkdir(parents=True, exist_ok=True)
@@ -935,6 +963,95 @@ def backup_output(item_id: str) -> str:
     to = p.with_name(f"{p.stem}.bak-{datetime.now().strftime('%Y%m%d-%H%M%S')}.root")
     p.rename(to)
     return str(to)
+
+
+FIRST_RX = re.compile(r'run_lilak\.C\("([^"]+)",\d+,(\d)\)')
+RID_RX = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{6}$")
+
+
+def _id_of(path: str) -> str:
+    """The item id (`root:rel`) a file's absolute path has, or ''."""
+    q = Path(path)
+    for name, base in ROOTS.items():
+        b = base.resolve()
+        if b in q.parents:
+            return f"{name}:{q.relative_to(b)}"
+    return ""
+
+
+def _peek(log: Path, size: int = 200_000) -> str:
+    """The log's start and end (where the file, the input count and the outcome are), not its middle."""
+    n = log.stat().st_size
+    with log.open("rb") as f:
+        head = f.read(size)
+        if n > 2 * size:
+            f.seek(n - size)
+        return (head + (f.read() if n > size else b"")).decode(errors="replace")
+
+
+def run_info(rid: str, full: bool = False) -> dict:
+    """One Init or Run, from its log (runs/<rid>.log): which file, init or run, when, how it went.
+    One still followed here says so from its process; an older one is read from its words alone
+    ("Initialized!" / "End of Run", or an error line). `full`: with the end of root's output."""
+    log = DATA / "runs" / f"{rid}.log"
+    if not RID_RX.match(rid) or not log.is_file():
+        raise HTTPException(404, say("모르는 실행입니다.", "Unknown run."))
+    text = _peek(log)
+    m = FIRST_RX.search(text.split("\n", 1)[0])
+    path, mode = (m.group(1), "run" if m.group(2) == "1" else "init") if m else ("", "")
+    start = datetime.strptime(rid[:15], "%Y%m%d-%H%M%S")
+    out = {"rid": rid, "id": _id_of(path) if path else "", "path": path, "mode": mode,
+           "start": start.strftime("%Y-%m-%d %H:%M:%S"), "size": log.stat().st_size}
+    live = _runs.get(rid)
+    if live:
+        st = run_state(live)
+        out.update({k: st[k] for k in ("done", "returncode", "ok", "errors", "seconds", "events", "total")})
+        out["state"] = "running" if not st["done"] else "ok" if st["ok"] else "failed"
+    else:
+        clean = re.sub(r"\x1b\[[0-9;]*m", "", text)
+        bad = [x.strip() for x in BAD_RX.findall(clean) if not HARMLESS_RX.search(x)][:20]
+        fine = "End of Run" in clean if mode == "run" else "Initialized!" in clean
+        out.update({"done": True, "returncode": None, "ok": fine and not bad, "errors": bad,
+                    "seconds": max(0, round(log.stat().st_mtime - start.timestamp())), **events_of(clean)})
+        out["state"] = "failed" if bad else "ok" if fine else "unknown"
+    if full:
+        out["tail"] = log.read_text(errors="replace")[-200_000:] if not live else run_state(live)["tail"]
+    return out
+
+
+@app.get("/api/flow/runs")
+def runs_list(id: str = "", _: dict = Depends(manager)) -> list:
+    """Every Init and Run of this project (its logs), the last first; `id`: only that file's."""
+    d = DATA / "runs"
+    rids = sorted((p.stem for p in d.glob("*.log") if RID_RX.match(p.stem)), reverse=True) if d.is_dir() else []
+    got = [run_info(r) for r in rids[:500]]   # ponytail: reads each log's ends per list; an index file if runs pile up
+    return [r for r in got if not id or r["id"] == id]
+
+
+@app.get("/api/flow/runs/{rid}")
+def runs_one(rid: str, _: dict = Depends(manager)) -> dict:
+    return run_info(rid, full=True)
+
+
+CLASS_RX = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,80}$")
+
+
+@app.get("/api/flow/classdoc/{cls}")
+def class_doc(cls: str, _: dict = Depends(manager)) -> dict:
+    """A LILAK class as `lilak make_meta` describes it (meta/docs/<Class>.json, schema 1): what it is for and
+    the parameters it reads, each with its default, comment and (tagged in the source) the kind of box it wants.
+    The task guides are drawn from it. `{lilak_path}` in a value is this LILAK's folder."""
+    if not CLASS_RX.match(cls):
+        raise HTTPException(400, say("클래스 이름이 아닙니다.", "Not a class name."))
+    require_reach(LILAK_PATH, LILAK_WHY)
+    p = LILAK_PATH / "meta" / "docs" / f"{cls}.json"
+    if not p.is_file():
+        raise HTTPException(404, say(f"{cls}의 문서가 없습니다 (lilak make_meta {cls}).", f"No document for {cls} (lilak make_meta {cls})."))
+    import json
+    d = json.loads(p.read_text())
+    for q in d.get("params") or []:
+        q["value"] = str(q.get("value") or "").replace("{lilak_path}", str(LILAK_PATH))
+    return d
 
 
 @app.get("/api/flow/exec/{rid}")

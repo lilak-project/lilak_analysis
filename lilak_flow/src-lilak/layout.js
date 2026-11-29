@@ -102,8 +102,9 @@ export const runBlock = (f) => (!f ? '' : inBad(f) ? 'av_block_input' : outBad(f
 const subOf = (role, n) => (subText(role, n) ? 1 : 0)
 /** Rows under the head for the subtitle or, picked, the buttons: kept the same either way, so a card never grows. */
 export const slotOf = (role, n) => Math.max(subOf(role, n), actsOf(role, n).length ? actRows(role, n).length : 0) + statOf(role)
-/** The run's own row under them (the output's too: there, made when, how big): how its last Init or Run went, and how far it got. */
-export const statOf = (role) => (role === 'run' || role === 'outputfile' ? 1 : 0)
+/** The output's own row under them (there, made when, how big). The run's state (how its last Init or Run went,
+ *  how far it got) needs no row of its own: it fills the row the second button row keeps, or the head when picked. */
+export const statOf = (role) => (role === 'outputfile' ? 1 : 0)
 const rowsOf = (role, n) => 1 + slotOf(role, n) + portRows(role, n).length + (role === 'env' ? n.vars.length : 0)
 /** What the picked card offers in its class row: its class's doc, header and source, and what
  *  only it does — the run adds a task, a task (or detector) leaves, the parameters' Init, an include opens. */

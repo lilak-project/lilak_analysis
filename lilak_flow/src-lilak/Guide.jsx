@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { tr } from 'lilak-ui/i18n.jsx'
-import { loadFile, saveFile, checkPaths, searchCheck, fixOutDir, listDir } from './api.js'
+import { loadFile, saveFile, checkPaths, searchCheck, fixOutDir, listDir, classDoc } from './api.js'
 import { openBrowse } from 'racklist'
 import Icon from 'lilak-ui/icons.jsx'
 import { applyGuide, isOff, fromFile } from './rows.js'
@@ -272,6 +272,52 @@ function stepsOf(part, d, put, id, env, api) {
   return output
 }
 
+/* A task's (or detector's) guide, `which` = `cls:<Class>`: drawn from LILAK's own description of the
+ * class (meta/docs/<Class>.json, made by `lilak make_meta` from the parameters its Init declares), so it
+ * follows the source. A step says what the class is for, then one per parameter: write it into this file
+ * or not, and its value in the box its tag asks for ([dir] [file] [choice:a|b] [bool] [number], else text). */
+function clsDraft(rows, doc) {
+  const pars = (doc.params || []).map((p) => {
+    const on = rows.filter((r) => r.kind === 'parameter' && `${r.group}/${r.name}` === p.name && !isOff(r))
+    const was = on.length ? String(on[0].value ?? '') : null
+    return { name: p.name, comment: p.comment || '', hint: p.hint || null, optional: p.optional !== false,
+      def: String(p.value ?? ''), was, value: was ?? String(p.value ?? ''), use: was !== null || p.optional === false }
+  })
+  return { cls: doc.class, brief: doc.brief || '', doc: doc.doc || '', pars }
+}
+/** Only what the guide changed: a parameter newly written or with another value, one no longer written. */
+export function clsChanges(d) {
+  const set = {}, off = []
+  for (const p of d.pars) {
+    if (p.use && (p.was === null || p.value !== p.was)) set[p.name] = [p.value]
+    if (!p.use && p.was !== null) off.push(p.name)
+  }
+  return { set, off }
+}
+function ParBox({ p, put, id, api }) {
+  const h = p.hint || {}
+  const box = h.input === 'dir' || h.input === 'file'
+    ? <Paths id={id} api={api} title={p.name} list={[p.value]} set={(v) => put({ value: v[0] })} pickInto={(i, v) => put({ value: v })} want={h.input} />
+    : h.input === 'choice' && h.choices?.length ? <Choice value={p.value} set={(v) => put({ value: v })} options={h.choices.map((c) => [c, c])} />
+      : h.input === 'bool' ? <Choice value={p.value} set={(v) => put({ value: v })} options={[['true', 'true'], ['false', 'false']]} />
+        : <input className="rl-in av-g-in" type={h.input === 'number' ? 'number' : 'text'} value={p.value} placeholder={p.def} onChange={(e) => put({ value: e.target.value })} />
+  return (<>
+    <label className="av-g-use"><input type="checkbox" checked={p.use} disabled={!p.optional} onChange={(e) => put({ use: e.target.checked })} /> {tr(p.optional ? 'av_g_par_use' : 'av_g_par_required')}</label>
+    {p.use && box}
+    <div className="av-say">{tr('av_g_par_default')}: <code>{p.def || '—'}</code>{p.was !== null ? ` · ${tr('av_g_par_now')}: ${p.was || '—'}` : ''}</div>
+  </>)
+}
+function clsSteps(d, put, id, api) {
+  const putPar = (i) => (patch) => put((x) => ({ pars: x.pars.map((q, j) => (j === i ? { ...q, ...patch } : q)) }))
+  const about = { key: 'about', part: 'about', title: d.cls, say: d.brief,
+    body: <div className="av-g-doc">{d.doc || tr('av_g_cls_nodoc')}</div>, ok: true }
+  return [about, ...d.pars.map((p, i) => ({
+    key: `p${i}`, part: p.name.split('/')[0], partLabel: p.name.split('/')[0], title: p.name, say: p.comment || '',
+    body: <ParBox p={p} put={putPar(i)} id={id} api={api} />,
+    ok: p.optional || (p.use && !!String(p.value).trim()),
+  }))]
+}
+
 /** Each open guide's values and step, by `which|id`, across its pane coming and going. */
 const kept = new Map()
 /** A guide opened anew (its button pressed) starts from the file as it is, not from what an earlier one left. */
@@ -284,6 +330,7 @@ const PARTS = { run: ['run', 'input', 'output'], inputfile: ['input'], outputfil
 
 /** The guide for file `id` from card `which` (run, inputfile, outputfile), in an editor pane. */
 export default function Guide({ id, which, api }) {
+  const cls = which.startsWith('cls:') ? which.slice(4) : ''
   const parts = PARTS[which] || ['run']
   const env = useEnv(id)
   const locked = useLocked(id)
@@ -296,7 +343,9 @@ export default function Guide({ id, which, api }) {
   const setAt = (n) => { kept.set(key, { ...kept.get(key), at: n }); showAt(n) }
   const [said, setSaid] = useState('')
   const [done, setDone] = useState(false)
-  const read = () => loadFile(id).then((f) => { setD(draftOf(fromFile(f.rows || []))); setAt(0); setSaid(''); setDone(false) }).catch((e) => setSaid(e.message))
+  const read = () => Promise.all([loadFile(id), cls ? classDoc(cls) : null])
+    .then(([f, doc]) => { const rows = fromFile(f.rows || []); setD(cls ? clsDraft(rows, doc) : draftOf(rows)); setAt(0); setSaid(''); setDone(false) })
+    .catch((e) => setSaid(e.message))
   useEffect(() => { if (!kept.get(key)?.d) read() }, [key])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const on = (e) => { if (e.detail?.key === key) read() }
@@ -304,14 +353,14 @@ export default function Guide({ id, which, api }) {
     return () => window.removeEventListener('lilak_flow:guide-fresh', on)
   }, [key])   // eslint-disable-line react-hooks/exhaustive-deps
   const put = (patch) => setD((x) => ({ ...x, ...(typeof patch === 'function' ? patch(x) : patch) }))
-  const steps = useMemo(() => (d ? parts.flatMap((p) => stepsOf(p, d, put, id, env, api)) : []), [d, env])   // eslint-disable-line react-hooks/exhaustive-deps
+  const steps = useMemo(() => (!d ? [] : cls ? clsSteps(d, put, id, api) : parts.flatMap((p) => stepsOf(p, d, put, id, env, api))), [d, env])   // eslint-disable-line react-hooks/exhaustive-deps
   if (!d) return <div className="av-say">{said || tr('av_loading')}</div>
   const step = steps[Math.min(at, steps.length - 1)]
   const last = at >= steps.length - 1
   // Confirm writes even into a locked file: the lock is let go for this one write and put back after
   // (once the open editor has saved it, or at once when the file was written straight).
   const confirm = () => {
-    const { set, off } = changesOf(d, parts)
+    const { set, off } = cls ? clsChanges(d) : changesOf(d, parts)
     const was = locked
     if (was) toggleLock(id)
     const relock = () => {
@@ -339,15 +388,15 @@ export default function Guide({ id, which, api }) {
     <div className="av-guide">
       <div className="av-g-trail">{steps.map((s, i) => (
         <button key={s.key} type="button" className={`av-g-dot${i === at ? ' on' : ''}${i < at ? ' past' : ''}${s.ok ? '' : ' bad'}`} title={s.title}
-          onClick={() => setAt(i)}>{i === 0 || steps[i - 1].part !== s.part ? <b>{tr(`av_g_part_${s.part}`)}</b> : null}{i + 1}</button>
+          onClick={() => setAt(i)}>{i === 0 || steps[i - 1].part !== s.part ? <b>{s.partLabel || tr(`av_g_part_${s.part}`)}</b> : null}{i + 1}</button>
       ))}</div>
       {/* Back / Next / Confirm first, under the trail: they stay put whatever height the step has. */}
       <div className="av-g-foot">
         <button type="button" className="rl-btn" disabled={at === 0} onClick={() => setAt(at - 1)}>{tr('av_g_back')}</button>
         {/* Next, or on the last step Confirm in its place: Back never moves, nothing stands after them. */}
-        {!last && <button type="button" className="rl-btn rl-go" disabled={!step.ok} onClick={() => setAt(at + 1)}>{tr('av_g_next')}</button>}
+        {!last && <button type="button" className="rl-btn rl-go rl-swap" disabled={!step.ok} onClick={() => setAt(at + 1)}>{tr('av_g_next')}</button>}
         {/* Not greyed out when a step still wants filling: pressed, it goes to that step and says so. */}
-        {last && <button type="button" className="rl-btn rl-go" onClick={() => {
+        {last && <button type="button" className="rl-btn rl-go rl-swap" onClick={() => {
           const bad = steps.findIndex((s) => !s.ok)
           if (bad >= 0) { setAt(bad); setSaid(tr('av_g_fill', bad + 1, steps[bad].title)) } else confirm()
         }}>{tr('av_g_confirm')}</button>}

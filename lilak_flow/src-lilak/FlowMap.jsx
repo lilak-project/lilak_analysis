@@ -102,6 +102,9 @@ function outStat(f) {
   return { text: tr('av_out_made', at, bytes(o.size)), cls: 'ok' }
 }
 
+const Stat = ({ text, cls, head }) => (head ? <span className={`av-stat av-hstat ${cls}`} title={text}>{text}</span>
+  : <div className={`av-row av-sub av-stat ${cls}`} title={text}>{text}</div>)
+
 /** One card: a head row, then a row each for the subtitle and the ports. */
 function Card({ node, on, pick, act }) {
   const { data } = node
@@ -112,13 +115,16 @@ function Card({ node, on, pick, act }) {
       onClick={(e) => { e.stopPropagation(); pick(node.id) }}>
       <div className="av-row av-head">
         <span className="av-title" title={data.label}>{data.label}</span>
+        {role === 'run' && data.picked && <Stat {...runStat(act.ran, act.stale)} head />}
       </div>
       {data.picked && actsOf(role, data).length ? <Acts node={node} act={act} />
         : subText(role, data) && <div className={`av-row av-sub${classOf(role, data) && role !== 'run' ? ' av-cls' : ''}${fileOk(role, data.files) ? ' av-good' : ''}`} title={fileTip(role, data.files) || subText(role, data)}>{subText(role, data)}</div>}
       {/* The rest of the card's slot stays as blank rows, so picking it does not change its size. */}
-      {Array.from({ length: slotOf(role, data) - statOf(role) - (data.picked && actsOf(role, data).length ? actRows(role, data).length : subText(role, data) ? 1 : 0) }, (_, i) => <div key={`s${i}`} className="av-row av-sub" />)}
+      {/* The run's state takes the last of them while not picked (picked, it sits in the head). */}
+      {((n) => Array.from({ length: n }, (_, i) =>
+        role === 'run' && !data.picked && i === n - 1 ? <Stat key={`s${i}`} {...runStat(act.ran, act.stale)} /> : <div key={`s${i}`} className="av-row av-sub" />))(slotOf(role, data) - statOf(role) - (data.picked && actsOf(role, data).length ? actRows(role, data).length : subText(role, data) ? 1 : 0))}
       {/* Last in the slot, so it stays put whether the card is picked or not. */}
-      {statOf(role) > 0 && (({ text, cls }) => <div className={`av-row av-sub av-stat ${cls}`} title={text}>{text}</div>)(role === 'run' ? runStat(act.ran, act.stale) : outStat(data.files))}
+      {statOf(role) > 0 && <Stat {...outStat(data.files)} />}
       {role === 'env' && <EnvRows data={data} act={act} />}
       {portRows(role, data).map(([l, r], i) => <PortRow key={i} left={l} right={r} />)}
     </div>

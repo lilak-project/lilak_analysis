@@ -26,6 +26,12 @@ export async function saveItems(next, doc) {
   return status === 409 ? { conflict: true, doc: body } : { doc: body }
 }
 
+/** A LILAK class's document (meta/docs/<Class>.json): its parameters, for the task guide. Kept per page. */
+const docs = new Map()
+export const classDoc = (cls) => {
+  if (!docs.has(cls)) docs.set(cls, ask(`classdoc/${encodeURIComponent(cls)}`).then((r) => r.body).catch((e) => { docs.delete(cls); throw e }))
+  return docs.get(cls)
+}
 export const loadFile = async (id) => (await ask(`file?id=${encodeURIComponent(id)}`)).body
 /** { file } saved, or { conflict, file } with the file as it is on disk now. */
 export async function saveFile(id, version, what) {
@@ -64,6 +70,9 @@ export const execStart = async (id, mode) => {
   return body
 }
 export const execState = async (rid) => (await ask(`exec/${rid}`)).body
+/** Every Init and Run done here, the last first; one with the end of its output. */
+export const listRuns = async () => (await ask('runs')).body
+export const getRun = async (rid) => (await ask(`runs/${rid}`)).body
 
 /** The set's logbook (its linked project): a log written, or one changed, by the person at the page. */
 export const logbookProject = () => linkProject('logbook')

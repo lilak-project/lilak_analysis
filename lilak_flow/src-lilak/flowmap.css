@@ -78,7 +78,7 @@
 .av-tools > .rl-btn { justify-self: stretch; text-align: left; }
 .av-tdesc { color: var(--rk-dim); font-size: var(--fs-small); line-height: 1.25; padding-top: 3px; }
 .av-no { flex: 0 0 30px; text-align: right; font-family: var(--font-mono); font-size: var(--fs-tiny); color: var(--rk-mute); }
-.av-cols { color: var(--rk-text); font-size: var(--rk-fs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.av-cols { color: var(--rk-text); font-size: var(--fs-medium, 14px);  /* a step under the rows: a head, not a value */ font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 /* Only the column names: the small squares and NAME's fold-all stay as they were. */
 /* The column titles' row: its own tint, and a line between one column and the next. */
 .av-pane .av-row.av-cols { background: color-mix(in srgb, var(--rk-panel) 80%, #2563eb); border-bottom: 1px solid var(--rk-edge); }
@@ -428,8 +428,34 @@ button.av-inc:hover { background: var(--rk-cite-t); color: var(--rk-panel); }
 .av-tbl .av-node .av-sub.av-good { color: var(--rk-ok, #15803d); }
 .av-cmp .av-in { white-space: pre-line; }
 .av-file-path { color: var(--rk-mute); font-size: var(--fs-tiny, 11px); margin-left: 6px; }
-/* The folders tab in the browsing tab's look: the picked file marked, the run tag small. */
-.av-dirs.rl-browse { display: flex; flex-direction: column; }
-.av-dirs .rl-file.on { background: var(--rk-hover); box-shadow: inset 3px 0 0 var(--rb-dir); }
-.av-dirs .rl-file .av-file-run { margin-left: 8px; font-size: var(--fs-tiny, 11px); color: var(--rk-mute); }
-.av-dirs .rl-file .av-file-path { margin-left: 8px; }
+/* The folders tab as a rack table (a cell per column, a line per row); folders in the browsing tab's blue. */
+.av-dirs.rl-browse { display: flex; flex-direction: column; overflow: hidden; }
+.av-dirs .rl-row:not(.rl-head) { cursor: pointer; user-select: none; }
+.av-dirs .rl-row:not(.rl-head):hover { background: var(--rk-hover); }
+.av-dirs .rl-row > .rl-c + .rl-c { border-left: 1px solid var(--rk-line); }
+.av-dirs .av-dname { display: inline-flex; align-items: center; gap: 4px; }
+.av-dirs .av-dirrow .av-dname { color: color-mix(in srgb, var(--rb-dir) 55%, var(--rk-ink)); }
+.av-dirs .av-dirrow svg { color: var(--rb-dir); }
+.av-dirs .av-frow svg { color: var(--rk-mute); }
+.av-dirs .av-frow.on { background: var(--rk-hover); box-shadow: inset 3px 0 0 var(--rb-dir); }
+.av-dirs .av-file-run { margin-left: 8px; font-size: var(--fs-tiny, 11px); color: var(--rk-mute); }
+.av-dirs:not(.av-runs) .rl-row:not(.rl-head) > .rl-c:nth-child(6) { font-family: var(--rk-mono); font-size: var(--fs-tiny, 11px); color: var(--rk-dim); }
+.av-tbl .av-node .av-hstat { margin-left: auto; padding-left: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* The run log tab and one run's output. */
+.av-rmode.run { color: var(--rk-accent, #2563eb); }
+.av-rmode.init { color: var(--rk-dim); }
+.av-rstate.ok { color: var(--rk-ok, #15803d); }
+.av-rstate.failed { color: #b91c1c; }
+.av-rstate.running { color: var(--rk-accent, #2563eb); }
+.av-rstate.unknown { color: var(--rk-mute); }
+.av-runs .rl-row.on { background: var(--rk-hover); box-shadow: inset 3px 0 0 var(--rb-dir, #2563eb); }
+.av-runs .rl-row:not(.rl-head) > .rl-c:nth-child(3) { font-family: var(--rk-mono); font-size: var(--fs-tiny, 11px); color: var(--rk-dim); }
+.av-runout { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--rk-panel); color: var(--rk-text); }
+.av-runout .av-dirs-bar .av-tag { margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.av-runout pre { margin: 0; padding: 8px 10px; font-family: var(--rk-mono); font-size: var(--fs-tiny, 11px); white-space: pre-wrap; overflow-wrap: anywhere; }
+.av-runout-bad { color: #b91c1c; border-bottom: 1px solid var(--rk-line); max-height: 30%; overflow: auto; flex: 0 0 auto; }
+.av-runout-text { flex: 1; min-height: 0; overflow: auto; }
+/* A class guide: what the class is for, and each parameter's write-or-not. */
+.av-g-doc { white-space: pre-wrap; max-height: 40vh; overflow: auto; color: var(--rk-dim); font-size: var(--fs-small, 12px); line-height: 1.5; }
+.av-g-use { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.av-guide .av-say code { font-family: var(--rk-mono); }

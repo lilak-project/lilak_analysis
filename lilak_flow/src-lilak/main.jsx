@@ -5,6 +5,7 @@ import 'racklist/rack.css'
 import def from './def.jsx'
 import FlowView from './FlowView.jsx'
 import DirView from './DirView.jsx'
+import RunsView, { RunOut, openRun, lastRuns } from './RunsView.jsx'
 import CodeView from './CodeView.jsx'
 import InitView from './InitView.jsx'
 import LogView from './LogView.jsx'
@@ -27,24 +28,49 @@ const editors = {
   // Another service's record: who is `svc/proj/id` (the parameters set a run used).
   // A card's guide (run, inputfile, outputfile) for a file: who is `which|id`.
   guide: (tab, api) => { const [which, ...id] = (tab.who || '').split('|'); return <Guide which={which} id={id.join('|')} api={api} /> },
+  // One Init or Run done here (the run log tab): who is its rid.
+  runlog: (tab, api) => <RunOut rid={tab.who} api={api} />,
   rec: (tab) => { const [svc, proj, ...id] = (tab.who || '').split('/'); return <LogView svc={svc} proj={proj} id={id.join('/')} /> },
 }
 
-// With several files picked: one new file holding them one after another.
-const pick = (api) => (
-  <button type="button" className="rl-btn" disabled={(api.picked?.size || 0) < 2} title={tr('av_merge_hint')}
-    onClick={async () => {
-      const where = await askNewFile({ title: tr('av_merge') })
-      if (!where) return
-      try {
-        const made = await newFile({ ...where, ids: (api.doc?.flows || []).map((f) => f.id).filter((id) => api.picked.has(id)) })
-        await api.reload()
-        api.openItem(made.id)
-      } catch (e) { api.setNote(e.message) }
-    }}>{tr('av_merge')}</button>
-)
+// The menu's pick row, for what the tab in sight lists. Files (home): open each one's editor, or its
+// flow board (one with a run), or put several in one new file. Runs (run log): open each one's output.
+const pick = (api) => {
+  const n = api.picked?.size || 0
+  if (api.tab?.id === 'runs') {
+    const runs = lastRuns.filter((r) => api.picked.has(r.rid))
+    return (
+      <button type="button" className="rl-btn" disabled={!runs.length} onClick={() => runs.forEach((r) => openRun(api, r))}>
+        {tr('av_pick_out_n', runs.length)}</button>
+    )
+  }
+  const files = (api.doc?.flows || []).filter((f) => api.picked?.has(f.id))
+  return (
+    <>
+      <button type="button" className="rl-btn" disabled={!files.length} onClick={() => files.forEach((f) => api.openItem(f.id))}>
+        {tr('av_pick_edit_n', files.length)}</button>
+      <button type="button" className="rl-btn" disabled={!files.some((f) => f.flow)}
+        onClick={() => files.filter((f) => f.flow).forEach((f) => api.openTab({ id: `flow:${f.id}`, kind: 'view', view: 'flow', who: f.id, label: f.name }))}>
+        {tr('av_pick_flow_n', files.filter((f) => f.flow).length)}</button>
+      <button type="button" className="rl-btn" disabled={n < 2} title={tr('av_merge_hint')}
+        onClick={async () => {
+          const where = await askNewFile({ title: tr('av_merge') })
+          if (!where) return
+          try {
+            const made = await newFile({ ...where, ids: files.map((f) => f.id) })
+            await api.reload()
+            api.openItem(made.id)
+          } catch (e) { api.setNote(e.message) }
+        }}>{tr('av_merge')}</button>
+    </>
+  )
+}
 
-// The directory tab, beside home: the same files by folder.
-const tabs = [{ id: 'dirs', lead: true, label: tr('av_tab_dirs'), render: (api) => <DirView api={api} /> }]
+// Home: the files, by folder or all together.
+const tabs = [
+  { id: 'dirs', lead: true, label: tr('av_tab_dirs'), render: (api) => <DirView api={api} /> },
+  // Every Init and Run done here, the last first.
+  { id: 'runs', lead: true, label: tr('av_tab_runs'), render: (api) => <RunsView api={api} /> },
+]
 
 createRoot(document.getElementById('root')).render(<RackService def={def} slots={{ views, editors, pick, tabs }} />)

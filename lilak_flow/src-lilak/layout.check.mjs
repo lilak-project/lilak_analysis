@@ -38,7 +38,7 @@ assert.ok(y('in') - y('input_file') >= ROW + 2 + 8 + ROW, 'a head (file, run) st
 assert.equal(y('in'), y('T'), 'a task stands level with the first branch it touches')
 assert.ok(y('out') <= y('T'), 'an output branch no lower than the task that writes it')
 assert.equal(y('run'), PAD)
-assert.equal(y('T') - y('run'), 4 * ROW + 2 + 8 + ROW, 'run (head + name + its button row kept + its state row), then a row further apart')
+assert.equal(y('T') - y('run'), 3 * ROW + 2 + 8 + ROW, 'run (head + name + its button row kept, where its state sits), then a row further apart')
 assert.equal(width, PAD + 4 * NODE_W + 3 * COL_GAP + PAD)
 assert.equal(height, y('T') + 3 * ROW + 2 + PAD, 'the tallest column: run, a gap, its task (head, class, one port row: input with register, the only ones a line reaches)')
 
@@ -77,7 +77,7 @@ assert.equal(Number(narrow.edges.find((e) => !e.chain).d.match(/^M([\d.]+)/)[1])
 // Chains: each column but the parameters' joins its cards one under the other.
 const chain = all.filter((e) => e.chain).map((e) => e.id)
 assert.deepEqual(chain, ['input_file↓in', 'run↓T', 'output_file↓out'])
-assert.equal(all.find((e) => e.id === 'run↓T').d, `M${col('run') + node('run').w / 2},${y('run') + 4 * ROW + 2}V${y('T')}`, 'down the gap between them')
+assert.equal(all.find((e) => e.id === 'run↓T').d, `M${col('run') + node('run').w / 2},${y('run') + 3 * ROW + 2}V${y('T')}`, 'down the gap between them')
 const withDet = flowLayout({ nodes: [...model.nodes, { id: 'D', kind: 'class', class_kind: 'detector', label: 'D' }] }).edges
 assert.equal(withDet.some((e) => e.chain && (e.source === 'pc' || e.source === 'detsys')), false, 'no chain in the parameters column')
 

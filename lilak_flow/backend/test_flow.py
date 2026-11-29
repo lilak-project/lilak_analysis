@@ -371,3 +371,71 @@ assert _tc.get("/api/flow/file", params={"id": "nope"}, headers={"X-Lang": "en"}
 print("lang ok")
 assert _tc.get("/api/flow/file", params={"id": "nope", "lang": "en"}).json()["detail"] == "Unknown item.", "?lang= too"
 print("lang query ok")
+
+# Init/Run: every folder it reads or writes must be one the portal lets this service use.
+_files = {"inputs": [{"path": "/in/a.root", "full": "/in/a.root", "exists": True}],
+          "search": {"dirs": [{"path": "/raw/cobo0", "exists": True}, {"path": "/raw/gone", "exists": False}]},
+          "outdir": {"path": "/out", "exists": True}}
+_r0 = main.reach
+try:
+    main.reach = lambda path, why="": True
+    assert main.unapproved(_files) == ""
+    main.reach = lambda path, why="": str(path) != "/raw/cobo0"
+    assert main.unapproved(_files) == "/raw/cobo0"
+    main.reach = lambda path, why="": str(path) not in ("/in",)
+    assert main.unapproved(_files) == "/in"
+    assert main.unapproved(None) == ""
+finally:
+    main.reach = _r0
+print("run reach ok")
+
+# The run log tab: each log says which file, init or run, and how it went, from its own words.
+_rd = main.DATA / "runs"; _rd.mkdir(parents=True, exist_ok=True)
+_first = f"""$ cd x && root -l -b -q '{main.LILAK_PATH}/macros/run_lilak.C("{main.LILAK_PATH}/p/a.mac",0,%d)'\n"""
+(_rd / "20261124-100000-aaaaaa.log").write_text(_first % 1 + "10 input entries\nEnd of Run 0 -> 9 (10)\n")
+(_rd / "20261124-100100-bbbbbb.log").write_text(_first % 0 + "Error in <TFile>: nope\n")
+(_rd / "20261124-100200-cccccc.log").write_text(_first % 0 + "[LKRun::Init] info> Initialized!\n")
+(_rd / "notes.log").write_text("not a run")
+_l = main.runs_list()
+assert [r["rid"][-6:] for r in _l] == ["cccccc", "bbbbbb", "aaaaaa"], _l
+assert _l[0]["mode"] == "init" and _l[0]["state"] == "ok" and _l[0]["id"] == "lilak:p/a.mac"
+assert _l[1]["state"] == "failed" and _l[1]["errors"]
+assert _l[2]["mode"] == "run" and _l[2]["state"] == "ok" and (_l[2]["events"], _l[2]["total"]) == (10, 10)
+assert main.runs_list(id="lilak:other.mac") == []
+assert "End of Run" in main.runs_one("20261124-100000-aaaaaa")["tail"]
+for _bad in ("../x", "notes"):
+    try:
+        main.runs_one(_bad); raise AssertionError(_bad)
+    except HTTPException as e:
+        assert e.status_code == 404
+print("run log ok")
+
+# An mfm search reads every digit after "run_" (LILAK's rule): 1234 is run_1234, not run_0234 nor 234.
+_md = Path(tempfile.mkdtemp())
+for _n in ("run_1234.dat.a", "run_0234.dat.b", "run_0421.dat.c", "run_12345.dat.d", "run_x.dat", "run_0421.dat.c.mfm_event_index"):
+    (_md / _n).write_text("")
+_got = lambda n: sorted(Path(x).name for x in main.search_mfm([str(_md)], n))
+assert _got(1234) == ["run_1234.dat.a"], _got(1234)
+assert _got(234) == ["run_0234.dat.b"]
+assert _got(421) == ["run_0421.dat.c"]
+assert _got(12345) == ["run_12345.dat.d"]
+print("mfm run number ok")
+
+# A task's guide reads LILAK's description of the class (meta/docs/<Class>.json), {lilak_path} filled in.
+# (LILAK_PATH here is the temporary folder made at the top.)
+_dd = main.LILAK_PATH / "meta" / "docs"
+_dd.mkdir(parents=True, exist_ok=True)
+(_dd / "MyTask.json").write_text('{"schema": 1, "class": "MyTask", "params": [{"name": "MyTask/path", "value": "{lilak_path}/data", "optional": true}]}')
+_rr = main.require_reach
+try:
+    main.require_reach = lambda *a, **k: None
+    assert main.class_doc("MyTask")["params"][0]["value"] == f"{main.LILAK_PATH}/data"
+    for _bad, _code in (("../x", 400), ("Nope", 404)):
+        try:
+            main.class_doc(_bad)
+            raise AssertionError(_bad)
+        except HTTPException as e:
+            assert e.status_code == _code, (_bad, e.status_code)
+finally:
+    main.require_reach = _rr
+print("class doc ok")

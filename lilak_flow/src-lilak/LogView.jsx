@@ -11,7 +11,7 @@ export default function LogView({ svc, proj, id }) {
     <div className="av-view av-log">
       <div className="av-bar">
         <span className="av-path">{svc} · {proj}</span>
-        <button type="button" className={`rl-btn${locked ? '' : ' on'}`} title={tr(locked ? 'av_log_unlock_hint' : 'av_log_lock_hint')}
+        <button type="button" className={`rl-btn rl-swap${locked ? '' : ' on'}`} title={tr(locked ? 'av_log_unlock_hint' : 'av_log_lock_hint')}
           onClick={() => setLocked(!locked)}>{tr(locked ? 'av_unlock' : 'av_lock')}</button>
       </div>
       {/* A new src on unlock: the editor draws again, now changeable. */}

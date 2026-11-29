@@ -33,26 +33,32 @@ function Bar({ f, ctx }) {
   // The guide for what the editor shows: the Input or Output File card picked on the board, else the
   // whole run (run → input → output).
   const scope = useScope(f.id)
-  const which = scope?.file?.role || 'run'
+  const which = scope?.file?.role || (scope?.cls ? `cls:${scope.cls}` : 'run')
+  // A guide there is for the whole file (no card picked, or Parameter Container), the Run card, the
+  // Input and Output File cards, and a task or detector card (its class's parameters, from LILAK's
+  // meta/docs); another card (a branch, the others …) has none: no button.
+  const guided = !scope || !!scope.file || !!scope.cls || (scope.groups || []).includes('LKRun')
+  const named = scope?.cls || tr(`av_g_card_${which}`)
   return (
     <>
       <button type="button" className={`rl-btn${tool ? ' on' : ''}`} aria-expanded={!!tool} title={tr('av_toolbox_hint')}
         {...press(toggleTool)}>{tr('av_toolbox')}</button>
-      <button key={blink} type="button" className={`rl-btn${locked ? ' on' : ''}${blink ? ' av-blink' : ''}`} aria-pressed={locked} title={tr(locked ? 'av_unlock_hint' : 'av_lock_hint')}
-        {...press(() => toggleLock(f.id))}>{tr(locked ? 'av_unlock' : 'av_lock')}</button>
-      <button type="button" className={`rl-btn${compact ? ' on' : ''}`} aria-pressed={compact} title={tr(compact ? 'av_full_hint' : 'av_compact_hint')}
-        {...press(toggleCompact)}>{tr(compact ? 'av_full' : 'av_compact')}</button>
-      {f.flow && ctx?.openEdit ? (
-        <button type="button" className="rl-btn av-guide-btn" title={tr(`av_g_hint_${which}`)}
-          onClick={() => { freshGuide(which, f.id); ctx.openEdit({ id: `guide:${which}:${f.id}`, kind: 'guide', who: `${which}|${f.id}`, label: `${tr('av_g_tab')} · ${tr(`av_g_card_${which}`)}` }) }}>
-          {tr('av_act_guide')}{which !== 'run' ? ` · ${tr(`av_g_card_${which}`)}` : ''}
-        </button>
-      ) : null}
-      {f.flow && ctx?.openTab ? (
-        // At the right end (after the kit's spacer: order), off while this file's flow is the tab in sight.
-        <button type="button" className="rl-btn" style={{ order: 1 }} disabled={onBoard}
+      {/* Between the toolbox and the lock, for every file: off while its board is the tab in sight,
+          and for a file with no run (it has no board). */}
+      {ctx?.openTab ? (
+        <button type="button" className="rl-btn" disabled={onBoard || !f.flow} title={f.flow ? '' : tr('av_no_board')}
           onClick={() => ctx.openTab({ id: `flow:${f.id}`, kind: 'view', view: 'flow', who: f.id, label: f.name })}>
           {tr('av_open_board')}
+        </button>
+      ) : null}
+      <button key={blink} type="button" className={`rl-btn rl-swap${locked ? ' on' : ''}${blink ? ' av-blink' : ''}`} aria-pressed={locked} title={tr(locked ? 'av_unlock_hint' : 'av_lock_hint')}
+        {...press(() => toggleLock(f.id))}>{tr(locked ? 'av_unlock' : 'av_lock')}</button>
+      <button type="button" className={`rl-btn rl-swap${compact ? ' on' : ''}`} aria-pressed={compact} title={tr(compact ? 'av_full_hint' : 'av_compact_hint')}
+        {...press(toggleCompact)}>{tr(compact ? 'av_full' : 'av_compact')}</button>
+      {f.flow && guided && ctx?.openEdit ? (
+        <button type="button" className="rl-btn av-guide-btn" title={scope?.cls ? tr('av_g_hint_cls', scope.cls) : tr(`av_g_hint_${which}`)}
+          onClick={() => { freshGuide(which, f.id); ctx.openEdit({ id: `guide:${which}:${f.id}`, kind: 'guide', who: `${which}|${f.id}`, label: `${tr('av_g_tab')} · ${named}` }) }}>
+          Guide
         </button>
       ) : null}
     </>
