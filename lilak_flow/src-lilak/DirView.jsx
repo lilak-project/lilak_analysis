@@ -69,11 +69,12 @@ export default function DirView({ api }) {
       {isOpen(d.path) && body(d, depth + 1)}
     </Fragment>
   )
-  const file = (f, depth, withPath = false) => {
+  // top: a favourite shown again above the folders (with its folder), as the rack's lists put favourites first.
+  const file = (f, depth, withPath = false, top = false) => {
     const at = order.push(f.id) - 1
     const on = !!api.picked?.has(f.id)
     return (
-      <RackRow key={f.id} cols={cols} className={`av-frow rl-hit${on ? ' on' : ''}`}
+      <RackRow key={top ? `fav:${f.id}` : f.id} cols={cols} className={`av-frow rl-hit${on ? ' on' : ''}${top ? ' av-fav-top' : ''}`}
         onClick={(e) => hitIn(api, order, at, e.shiftKey)}
         onContextMenu={(e) => { e.preventDefault(); api.openItem(f.id) }}
         cell={{ chk: <input type="checkbox" checked={on} readOnly tabIndex={-1} />, fav: <RackStar on={starred(f)} onToggle={() => star(f)} />, num: ++n,
@@ -86,6 +87,8 @@ export default function DirView({ api }) {
   const body = (d, depth) => (<>{d.dirs.map((c) => dir(c, depth))}{d.files.map((f) => file(f, depth))}</>)
 
   const dirs = mode === 'tree' ? allDirs(tree) : []
+  // By folder, the favourites stand on top on their own, then the folders (where they also are).
+  const favTop = mode === 'tree' && !favOnly ? shown.filter((f) => starred(f)) : []
   const allOpen = dirs.length > 0 && dirs.every((p) => open.has(p))
   return (
     <div className="av-dirs rl-browse">
@@ -101,7 +104,7 @@ export default function DirView({ api }) {
         <button type="button" className="rl-btn rl-swap" title={tr(mode === 'tree' ? 'av_dirs_to_files' : 'av_dirs_to_tree')}
           onClick={() => setMode(mode === 'tree' ? 'files' : 'tree')}>{tr(mode === 'tree' ? 'av_dirs_tree' : 'av_dirs_files')}</button>
       </div>
-      <RackTable cols={cols} onDrag={drag('')}>{mode === 'files' ? flat.map((f) => file(f, -1, true)) : body(tree, 0)}</RackTable>
+      <RackTable cols={cols} onDrag={drag('')}>{mode === 'files' ? flat.map((f) => file(f, -1, true)) : <>{favTop.map((f) => file(f, -1, true, true))}{body(tree, 0)}</>}</RackTable>
       {!shown.length && <div className="av-say">{tr('av_dirs_none')}</div>}
     </div>
   )

@@ -13,7 +13,7 @@
  */
 import { Fragment } from 'react'
 import { tr } from 'lilak-ui/i18n.jsx'
-import { RackField, PathLine, typeOf, press } from 'racklist'
+import { RackField, PathLine, RackStar, typeOf, press, isFav, withFav } from 'racklist'
 import './strings.js'
 import { hhmm } from './history.js'
 
@@ -28,6 +28,7 @@ function Tool({ k, on, off, go }) {
 }
 
 const TAGS = { k: 'tags', type: 'tags', label: 'tags' }
+const FAVS = { item: { fields: [TAGS] } }   // the star is the tag `favorite` in tags (racklist isFav)
 
 const info = {
   id: 'info', label: 'av_info',
@@ -47,6 +48,10 @@ const info = {
         <RackField label={tr('av_f_note')}>
           <textarea className="rl-in rl-grow" rows={3} style={{ width: '100%' }} value={flow.note || ''} readOnly={locked}
             onChange={(e) => patch({ note: e.target.value })} />
+        </RackField>
+        <RackField label="★">
+          {/* As home's star: the file's record, not the file, so a locked file takes it too. */}
+          <RackStar on={isFav(FAVS, flow)} onToggle={() => patch({ tags: withFav(FAVS, flow, !isFav(FAVS, flow)).tags })} />
         </RackField>
         <RackField label={tr('av_revert')}>
           <button type="button" className="rl-btn" disabled={locked} {...press(revert)}>{tr('av_revert_go')}</button>

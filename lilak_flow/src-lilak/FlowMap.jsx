@@ -4,6 +4,10 @@ import { tr } from 'lilak-ui/i18n.jsx'
 import { flowLayout, portRows, classOf, subText, actsOf, actRows, slotOf, statOf, heightOf, fileTip, fileBad, fileOk } from './layout.js'
 import { loadClasses } from './api.js'
 import { bytes } from './FileInfo.jsx'
+import { PORTAL_BASE, linkProject } from 'racklist'
+
+/** The portal's data viewer on this file (its linked project, or its default one). */
+export const viewerHref = (path) => `${PORTAL_BASE.replace(/\/pp\/.*$/, "")}/pp/data_viewer/${linkProject('data_viewer') || 'data_viewer'}/?file=${encodeURIComponent(path)}`
 
 const KIND = {
   task: '#b91c1c', detector: '#0d9488', inbranch: '#15803d', outbranch: '#b45309', parambox: '#2563eb',
@@ -38,6 +42,7 @@ function Acts({ node, act }) {
     // An output already there: a first press asks (it is kept aside, then written anew).
     exec: () => btn('exec', sure === 'run' ? b(tr('av_over_sure'), '?') : b('Run', 'Run'), () => (act.exists && sure !== 'run' ? (setSure('run'), act.showOut?.()) : (setSure(false), act.exec?.('run'))),
       sure === 'run' ? ' bad' : ' av-go', !!act.stale || !!act.block, act.block ? tr(act.block) : act.stale ? tr('av_run_stale') : act.exists ? tr('av_over_hint') : undefined),
+    view: () => <a key="view" className="rl-btn" title={tr('av_dv_hint')} href={viewerHref(node.data.files.output.path)} target="_blank" rel="noreferrer">{b('data viewer', 'view')}</a>,
     open: () => btn('open', b(tr('av_act_open'), tr('av_act_open')), () => act.include?.(node.data.value)),
   }
   return actRows(role, node.data).map((row, i) => (

@@ -436,7 +436,12 @@ button.av-inc:hover { background: var(--rk-cite-t); color: var(--rk-panel); }
 .av-dirs .av-dname { display: inline-flex; align-items: center; gap: 4px; }
 .av-dirs .av-dirrow .av-dname { color: color-mix(in srgb, var(--rb-dir) 55%, var(--rk-ink)); }
 .av-dirs .av-dirrow svg { color: var(--rb-dir); }
-.av-dirs .av-frow svg { color: var(--rk-mute); }
+/* the file's icon only: the star keeps the rack's own colours (yellow when on) */
+.av-dirs .av-frow .av-dname svg { color: var(--rk-mute); }
+/* the last row closes with a line, as the rows between have */
+.av-dirs .rl-row:not(.rl-head):last-child { border-bottom: 1px solid var(--rk-line); }
+/* the favourites on top, parted from the folders below them */
+.av-dirs .av-fav-top + .rl-row:not(.av-fav-top) { border-top: 2px solid var(--rk-edge); }
 .av-dirs .av-frow.on { background: var(--rk-hover); box-shadow: inset 3px 0 0 var(--rb-dir); }
 .av-dirs .av-file-run { margin-left: 8px; font-size: var(--fs-tiny, 11px); color: var(--rk-mute); }
 .av-dirs:not(.av-runs) .rl-row:not(.rl-head) > .rl-c:nth-child(6) { font-family: var(--rk-mono); font-size: var(--fs-tiny, 11px); color: var(--rk-dim); }

@@ -12,3 +12,8 @@ for (const f of ['DirView.jsx', 'RunsView.jsx']) {
   }
 }
 console.log('cmd rows ok')
+// The "Command mode · service" word sits in RackService's foot (racklist service.jsx, useCmdKeys):
+// lilak flow gets it only while it is drawn by RackService.
+assert.match(src('main.jsx'), /<RackService\b/, 'main.jsx: not drawn by RackService (no command-mode word in the foot)')
+assert.match(readFileSync(new URL('../../../lilak_rack/racklist/service.jsx', import.meta.url), 'utf8'), /rl-foot-cmd/, 'racklist: no command-mode word in the foot')
+console.log('cmd foot ok')

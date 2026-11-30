@@ -17,7 +17,6 @@ import { press } from 'racklist'
 
 /** The editor's top bar: the toolbox, as note has it, and the flow board for a file with a run. */
 function Bar({ f, ctx }) {
-  const tool = useTool()
   const locked = useLocked(f.id)
   const compact = useCompact()
   // A try to change the locked file blinks the unlock button (each try starts it again).
@@ -41,12 +40,11 @@ function Bar({ f, ctx }) {
   const named = scope?.cls || tr(`av_g_card_${which}`)
   return (
     <>
-      <button type="button" className={`rl-btn${tool ? ' on' : ''}`} aria-expanded={!!tool} title={tr('av_toolbox_hint')}
-        {...press(toggleTool)}>{tr('av_toolbox')}</button>
-      {/* Between the toolbox and the lock, for every file: off while its board is the tab in sight,
-          and for a file with no run (it has no board). */}
+      {/* First on the left, for every file (coloured, as unlock and full are): off while its board is
+          the tab in sight, and for a file with no run (it has no board). The toolbox is the kit's tool
+          button on the right (item.tool). */}
       {ctx?.openTab ? (
-        <button type="button" className="rl-btn" disabled={onBoard || !f.flow} title={f.flow ? '' : tr('av_no_board')}
+        <button type="button" className="rl-btn on av-flow-btn" disabled={onBoard || !f.flow} title={f.flow ? '' : tr('av_no_board')}
           onClick={() => ctx.openTab({ id: `flow:${f.id}`, kind: 'view', view: 'flow', who: f.id, label: f.name })}>
           {tr('av_open_board')}
         </button>
@@ -75,6 +73,9 @@ export default {
     key: 'flows', noun: tr('av_noun'), allLabel: tr('av_tab_home'), tabId: 'home', listTab: false, label: 'name',
     order: { k: 'updated', dir: -1 },
     actions: bar,
+    // The tool button on the right opens this editor's own toolbox (ParamEdit's), not the kit's: its
+    // info tab holds revert and the star (#tool, RACK 2026-11-30).
+    tool: () => { const t = useTool(); return { on: !!t, onPress: toggleTool, title: tr('av_toolbox_hint') } },
     lock: () => true,      // a file is not deleted from here: the list would only find it again
     clone: false,          // a copy is a new file: the toolbox's clone asks where it goes
     // +new asks where the file goes, makes it, and the kit opens it.
