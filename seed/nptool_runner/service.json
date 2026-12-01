@@ -1,0 +1,31 @@
+{
+  "kind": "rack",
+  "visibility": 3,
+  "mode": "managed",
+  "label": "nptool runner",
+  "start": {
+    "cmd": "sh /app/lilak_analysis/nptool_runner/portal-serve.sh {port}",
+    "cwd": "/app/lilak_analysis/nptool_runner",
+    "env": {}
+  },
+  "health": "/",
+  "entry": "/",
+  "url": null,
+  "token": null,
+  "identity": {
+    "accepts_portal_token": true,
+    "link_by": "email"
+  },
+  "capabilities": {
+    "multi_project": true,
+    "import_export": false,
+    "tags": "analysis"
+  },
+  "entry_project": "runs",
+  "autostart": [
+    "runs"
+  ],
+  "icon": "atom",
+  "color": "#c2410c",
+  "open": "panel"
+}

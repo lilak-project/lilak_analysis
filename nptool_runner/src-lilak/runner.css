@@ -1,0 +1,65 @@
+/* This service's two state colours, named once (rack has no tokens for them; rl-danger is the same red). */
+.rl { --np-ok: #15803d; --np-bad: #b91c1c; }
+:root[data-lilak-theme="dark"] .rl { --np-ok: #4ade80; --np-bad: #f87171; }
+/* nptool runner: the script editor (run box, input files, its label's runs) and the run log. RACK tokens only. */
+.np-view { display: flex; flex-direction: column; gap: 8px; padding: 8px 0; min-height: 0; }
+.np-meta { padding: 0 2px; }
+.np-runline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.np-runline label { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-small); color: var(--rk-dim); }
+.np-num { width: 5em; font-family: var(--font-mono); }
+.rl-btn.np-go { background: color-mix(in srgb, var(--rk-brand, var(--rk-cite-t)) 24%, var(--rk-panel)); border-color: color-mix(in srgb, var(--rk-brand, var(--rk-cite-t)) 60%, var(--rk-panel)); }
+.np-st { font-size: var(--fs-small); color: var(--rk-dim); }
+.np-st.run, .np-st.reserved { color: var(--rk-ink); }
+.np-st.ok, .np-st.complete { color: var(--np-ok); }
+.np-st.bad, .np-st.failed, .np-bad { color: var(--np-bad); }
+.np-tail { margin: 0; max-height: 220px; overflow: auto; padding: 6px 8px; background: var(--rk-gut); border: 1px solid var(--rk-edge);
+  font-family: var(--font-mono); font-size: var(--fs-tiny); white-space: pre-wrap; }
+.np-h { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; font-weight: 600; font-size: var(--fs-small); }
+.np-input { display: flex; flex-direction: column; gap: 4px; }
+.np-path { font-size: var(--fs-small); }
+.np-text { width: 100%; min-height: 320px; resize: vertical; padding: 6px 8px; box-sizing: border-box;
+  font-family: var(--font-mono); font-size: var(--fs-small); line-height: 1.45; tab-size: 4;
+  background: var(--rk-panel); color: var(--rk-text); border: 1px solid var(--rk-edge); }
+.np-ro { margin: 0; overflow: auto; white-space: pre; max-height: 60vh; }
+.np-tbl { border-collapse: collapse; font-size: var(--fs-small); }
+.np-tbl td { padding: 2px 8px 2px 0; border-bottom: 1px solid var(--rk-edge); }
+.np-tbl td.num { text-align: right; font-family: var(--font-mono); }
+.np-runs { display: flex; flex-direction: column; min-height: 0; }
+.np-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--rk-edge); background: var(--rk-gut); }
+.np-tag { margin-right: auto; font-size: var(--fs-tiny); color: var(--rk-dim); }
+.np-say { padding: 10px 12px; color: var(--rk-dim); }
+.np-cmd { user-select: all; padding: 1px 4px; background: var(--rk-wash, rgba(0,0,0,.05)); }
+
+/* Home by folder, as lilak flow's (its flowmap.css rules for .av-dirs, kept to what this list uses). */
+.av-dirs.rl-browse { display: flex; flex-direction: column; overflow: hidden; }
+.av-dirs-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--rk-edge); background: var(--rk-gut);
+  position: sticky; top: 0; z-index: 1; }
+.av-dirs-bar .av-tag { margin-right: auto; }
+.av-tag { flex: 0 0 auto; font-size: var(--fs-tiny); color: var(--rk-dim); }
+.av-say { padding: 10px 12px; color: var(--rk-dim); }
+.av-file-path { color: var(--rk-mute); font-size: var(--fs-tiny, 11px); margin-left: 6px; }
+.av-dirs .rl-row:not(.rl-head) { cursor: pointer; user-select: none; }
+.av-dirs .rl-row:not(.rl-head):hover { background: var(--rk-hover); }
+.av-dirs .rl-row > .rl-c + .rl-c { border-left: 1px solid var(--rk-line); }
+.av-dirs .av-dname { display: inline-flex; align-items: center; gap: 4px; }
+.av-dirs .av-dirrow .av-dname { color: color-mix(in srgb, var(--rb-dir) 55%, var(--rk-ink)); }
+.av-dirs .av-dirrow svg { color: var(--rb-dir); }
+.av-dirs .av-frow .av-dname svg { color: var(--rk-mute); }
+.av-dirs .rl-row:not(.rl-head):last-child { border-bottom: 1px solid var(--rk-line); }
+.av-dirs .av-fav-top + .rl-row:not(.av-fav-top) { border-top: 2px solid var(--rk-edge); }
+.av-dirs .av-frow.on { background: var(--rk-hover); box-shadow: inset 3px 0 0 var(--rb-dir); }
+.av-dirs .rl-row:not(.rl-head) > .rl-c:nth-child(7) { font-family: var(--rk-mono); font-size: var(--fs-tiny, 11px); color: var(--rk-dim); }
+.np-lbl { font-size: var(--fs-small); color: var(--rk-dim); }
+
+/* The editor's top bar: mode menu (drawn in the page, as note's), events, seed, Run. */
+.np-acts { display: contents; }   /* its parts join the bar's own row (rl-acts: gap, alignment) */
+.np-acts .rl-in, .np-acts .rl-btn { height: 22px; }   /* every part as tall as the bar's buttons */
+.np-acts .rl-btn.np-go { min-width: 4.5em; }
+.np-pick { position: relative; display: inline-flex; }
+.np-pick-btn { cursor: pointer; white-space: nowrap; min-width: 6em; text-align: left; line-height: 20px; }
+.np-pick-menu {
+  position: absolute; top: 100%; left: 0; z-index: 30;
+  display: flex; flex-direction: column; min-width: 100%;
+  background: var(--rk-panel); border: 1px solid var(--rk-edge);
+}
+.np-pick-menu .rl-btn { border: 0; text-align: left; white-space: nowrap; }

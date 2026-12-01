@@ -13,7 +13,7 @@
  */
 import { Fragment } from 'react'
 import { tr } from 'lilak-ui/i18n.jsx'
-import { RackField, PathLine, RackStar, typeOf, press, isFav, withFav } from 'racklist'
+import { RackField, PathLine, McpRoute, RackStar, typeOf, press, isFav, withFav } from 'racklist'
 import './strings.js'
 import { hhmm } from './history.js'
 
@@ -36,6 +36,8 @@ const info = {
     const T = typeOf(TAGS)
     return (
       <div className="rl-rec">
+        {/* Which MCP connection reaches this project (racklist McpRoute). */}
+        <McpRoute />
         <PathLine kind="flows" id={flow.id} />
         <RackField label={tr('av_f_path')}><span className="rl-mono av-wrap">{flow.path}</span></RackField>
         <RackField label={tr('av_f_project')}>{flow.project}{flow.folder ? <span className="rl-hint">/ {flow.folder}</span> : null}</RackField>
