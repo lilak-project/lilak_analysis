@@ -7,7 +7,9 @@ import './strings.js'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { tr } from 'lilak-ui/i18n.jsx'
 import { press } from 'racklist'
-import { loadInput, saveInput, startRun, runState, stopRun, listExecs, listRuns, viewerHref } from './api.js'
+import { edCtx } from './edctx.js'
+import { sendToLilak, goFlow } from './toss.js'
+import { loadInput, saveInput, startRun, runState, stopRun, listExecs, listRuns } from './api.js'
 
 /** Per script: the mode picked, the run followed (rid, its state) and the last refusal. The bar's
  *  controls (RunBar) and the Run field (RunOut) are two places on screen, so they share this. */
@@ -43,9 +45,33 @@ function useRun(id) {
 }
 const modeOf = (s, mode) => {
   const modes = s.modes || []
-  const m = mode || (modes.find((x) => x.runnable) || modes[0])?.mode
+  // Unless picked: flat, else the first that runs here (as the backend's default).
+  const m = mode || (modes.find((x) => x.mode === 'flat' && x.runnable) || modes.find((x) => x.runnable) || modes[0])?.mode
   return modes.find((x) => x.mode === m) || { mode: m }
 }
+
+/** data viewer cannot open these files yet: the button stays, off, saying so. */
+/** Send to LILAK: a flat output becomes a lilak flow file that reads it, opened there (toss.js). */
+export function SendLilak({ r, always = false }) {
+  const [say, setSay] = useState('')
+  const ok = /\.flat\.root$/.test(r?.output_path || '')
+  if (!ok && !always) return null
+  const go = () => { setSay(tr('np_send_making')); sendToLilak(r, goFlow).then(() => setSay(''), (e) => setSay(e.message)) }
+  return (<>
+    <button type="button" className="rl-btn np-send" disabled={!ok} title={tr(ok ? 'np_send_hint' : 'np_send_off')} {...press(go)}>{tr('np_send')}</button>
+    {say ? <span className="rl-hint">{say}</span> : null}
+  </>)
+}
+export const ViewerOff = () => <button type="button" className="rl-btn" disabled title={tr('np_viewer_off')}>{tr('np_open_viewer')}</button>
+export const fmtSize = (n) => (n == null ? '' : n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.ceil(n / 1e3)} kB`)
+const base = (p) => String(p || '').split('/').pop()
+/** A run's files, from its ledger line: what went in (detector, reaction), what came out (and its size). */
+export const InFiles = ({ r }) => (
+  <span className="rl-mono np-files" title={`${r.detector || ''}\n${r.reaction || ''}`}>{[base(r.detector), base(r.reaction)].filter(Boolean).join(' · ')}</span>
+)
+export const OutFile = ({ r }) => (r.output
+  ? <span className={`rl-mono np-files${r.exists ? '' : ' np-gone'}`} title={r.output_path || r.output}>{r.output}{r.exists ? ` (${fmtSize(r.size)})` : ` — ${tr('np_out_gone')}`}</span>
+  : <span className="rl-hint">{tr('np_out_none')}</span>)
 
 export function Status({ st }) {
   if (!st) return null
@@ -56,7 +82,7 @@ export function Status({ st }) {
 }
 
 /** One of a few, from a menu drawn in the page (as note's mode): no `<select>`, whose closing ate the next click. */
-function MenuPick({ value, items, onPick, label, off }) {
+export function MenuPick({ value, items, onPick, label, off, show = (k) => k }) {
   const [open, setOpen] = useState(false)
   const box = useRef(null)
   useEffect(() => {
@@ -70,12 +96,12 @@ function MenuPick({ value, items, onPick, label, off }) {
   return (
     <span className="np-pick" ref={box} onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false) }}>
       <button type="button" className="rl-in np-pick-btn" disabled={off} aria-haspopup="listbox" aria-expanded={open} aria-label={label}
-        title={label} {...press(() => setOpen(!open))}>{value} ▾</button>
+        title={label} {...press(() => setOpen(!open))}>{show(value)} ▾</button>
       {open ? (
         <span className="np-pick-menu" role="listbox" aria-label={label}>
           {items.map(([k, hint]) => (
             <button key={k} type="button" role="option" aria-selected={k === value} title={hint}
-              className={`rl-btn${k === value ? ' on' : ''}`} {...press(() => { setOpen(false); if (k !== value) onPick(k) })}>{k}</button>
+              className={`rl-btn${k === value ? ' on' : ''}`} {...press(() => { setOpen(false); if (k !== value) onPick(k) })}>{show(k)}</button>
           ))}
         </span>
       ) : null}
@@ -106,6 +132,9 @@ export function RunBar({ s }) {
       ) : (
         <button type="button" className="rl-btn np-go" disabled={!m.runnable} title={tr('np_run_hint')} {...press(go)}>{tr('np_run')}</button>
       )}
+      {/* The run followed here, ended well with a flat output: on to lilak flow (toss.js). */}
+      <SendLilak always r={st?.done && st.ok && st.output ? { project: s.project, run: st.run, label: st.label,
+        output_path: `${s.path.replace(/\/[^/]+$/, '')}/${st.output}` } : null} />
     </span>
   )
 }
@@ -127,8 +156,7 @@ export function RunOut({ s }) {
       {st ? (
         <div className="np-runline">
           <Status st={st} />
-          {st.ok && st.output ? <a className="rl-btn" href={viewerHref(`${dir}/${st.output}`)} target="_blank" rel="noreferrer"
-            title={tr('np_viewer_hint')}>{tr('np_open_viewer')}</a> : null}
+          {st.ok && st.output ? <><span className="rl-hint">{tr('np_out')}</span><span className="rl-mono np-files" title={`${dir}/${st.output}`}>{st.output}</span><ViewerOff /></> : null}
         </div>
       ) : m.runnable && !say ? <span className="rl-hint">{tr('np_run_idle')}</span> : null}
       {st ? <pre className="np-tail" ref={box} onScroll={(e) => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40 }}>
@@ -166,30 +194,25 @@ function InputBox({ s, which, pickers }) {
   )
 }
 
-/** This label's runs, from the project's ledger. */
+/** This label's runs, in one line (how many, how they ended, the last one), and the way to its run
+ *  record (the project's ledger) where every run is, with its files and replay. */
 export function Recent({ s }) {
   const [runs, setRuns] = useState(null)
-  const [say, setSay] = useState('')
   const look = useCallback(() => listRuns(s.project).then(setRuns, () => setRuns([])), [s.project])
   useEffect(() => { look(); window.addEventListener('np-run-ended', look); return () => window.removeEventListener('np-run-ended', look) }, [look])
-  const onReplay = (n, mode) => startRun({ id: s.id, mode, replay: n }).then((r) => { setSay(''); put(s.id, { mode }); follow(s.id, r.rid) }, (e) => setSay(e.message))
-  const modeOf = (r) => (s.modes || []).find((m) => m.label === r.label && m.kind === r.kind)
-  const mine = (runs || []).filter(modeOf)
+  const mine = (runs || []).filter((r) => (s.modes || []).some((m) => m.label === r.label && m.kind === r.kind))
+  const last = mine.reduce((a, r) => (String(r.time_utc) > String(a?.time_utc || '') ? r : a), null)
+  const ok = mine.filter((r) => r.status === 'complete').length
+  const bad = mine.filter((r) => r.status === 'failed').length
+  const open = () => edCtx()?.openEdit({ id: `ledger:${s.project}`, kind: 'ledger', who: s.project, label: `${s.project.split('/').pop()}_runs.tsv` })
   return (
-    <div className="np-recent">
-      {say ? <p className="rl-msg np-bad">{say}</p> : null}
-      {!runs ? <p className="rl-msg">{tr('np_loading')}</p> : !mine.length ? <p className="rl-msg">{tr('np_none_runs')}</p> : (
-        <table className="np-tbl"><tbody>
-          {mine.slice(0, 30).map((r) => (
-            <tr key={`${r.run}${r.kind}`}>
-              <td className="rl-mono">{r.run}</td><td>{r.time_utc?.slice(0, 16).replace('T', ' ')}</td>
-              <td className="rl-hint">{modeOf(r)?.mode}</td><td className="num">{r.events}</td><td className={`np-st ${r.status}`}>{tr(`np_st_${r.status}`)}</td>
-              <td>{s.replay && r.config && modeOf(r)?.runnable ? <button type="button" className="rl-btn" title={tr('np_replay_hint')} {...press(() => onReplay(r.run, modeOf(r).mode))}>{tr('np_replay')}</button> : null}</td>
-              <td>{r.exists ? <a className="rl-btn" href={viewerHref(r.output_path)} target="_blank" rel="noreferrer" title={tr('np_viewer_hint')}>{tr('np_open_viewer')}</a> : null}</td>
-            </tr>
-          ))}
-        </tbody></table>
-      )}
+    <div className="np-runline">
+      {!runs ? <span className="rl-hint">{tr('np_loading')}</span> : !mine.length ? <span className="rl-hint">{tr('np_none_runs')}</span> : (<>
+        <span>{tr('np_recent_sum', mine.length, ok, bad)}</span>
+        {last ? <span className="rl-hint">{tr('np_recent_last', last.run, (last.time_utc || '').slice(0, 16).replace('T', ' '))}
+          {' '}<span className={`np-st ${last.status}`}>{tr(`np_st_${last.status}`)}</span></span> : null}
+      </>)}
+      <button type="button" className="rl-btn" disabled={!edCtx()} {...press(open)}>{tr('np_recent_open')}</button>
     </div>
   )
 }

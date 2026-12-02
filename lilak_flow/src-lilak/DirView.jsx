@@ -47,6 +47,17 @@ export default function DirView({ api }) {
   const keep = (s) => { setOpen(s); save(KEY, [...s]) }
   const flip = (p) => { const s = new Set(open); s.has(p) ? s.delete(p) : s.add(p); keep(s) }
   const isOpen = (p) => !!q || open.has(p)
+  // The file of the editor in sight (each column's tab, and the lead tab when it is a file's board):
+  // its row lit, and its folders opened once when it comes into sight.
+  const sight = new Set([...(api.panes?.cols || []).map((c) => api.panes.current(c)), api.tab].filter(Boolean)
+    .flatMap((t) => [t.who, t.id, String(t.id || '').replace(/^[a-z]+:/, '')]).filter(Boolean))
+  const here = files.find((f) => sight.has(f.id))
+  useEffect(() => {
+    if (!here) return
+    const parts = here.path.split('/').slice(0, -1)
+    const need = parts.map((_, i) => parts.slice(0, i + 1).join('/')).filter((p) => !open.has(p))
+    if (need.length) keep(new Set([...open, ...need]))
+  }, [here?.id])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { startPick(api); return () => startPick(api) }, [])   // eslint-disable-line react-hooks/exhaustive-deps
   const [mode, setModeNow] = useState(() => load(MODE, 'tree'))
   const setMode = (m) => { setModeNow(m); save(MODE, m) }
@@ -74,7 +85,7 @@ export default function DirView({ api }) {
     const at = order.push(f.id) - 1
     const on = !!api.picked?.has(f.id)
     return (
-      <RackRow key={top ? `fav:${f.id}` : f.id} cols={cols} className={`av-frow rl-hit${on ? ' on' : ''}${top ? ' av-fav-top' : ''}`}
+      <RackRow key={top ? `fav:${f.id}` : f.id} cols={cols} className={`av-frow rl-hit${on ? ' on' : ''}${top ? ' av-fav-top' : ''}${here?.id === f.id ? ' av-here' : ''}`}
         onClick={(e) => hitIn(api, order, at, e.shiftKey)}
         onContextMenu={(e) => { e.preventDefault(); api.openItem(f.id) }}
         cell={{ chk: <input type="checkbox" checked={on} readOnly tabIndex={-1} />, fav: <RackStar on={starred(f)} onToggle={() => star(f)} />, num: ++n,

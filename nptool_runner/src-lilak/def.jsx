@@ -1,5 +1,5 @@
 /**
- * nptool_runner — the declaration. An item is a project's run script (flat_…sh, batch_…sh) under
+ * nptool_runner — the declaration. An item is a project's run script (run_<name>.sh MODE) under
  * the nptool projects root, found by the backend on each load; the script stays the project's own,
  * and only its tags and note are kept here. Opening one: run it, follow it, edit its inputs.
  */
@@ -8,6 +8,7 @@ import { tr } from 'lilak-ui/i18n.jsx'
 import 'racklist'
 import { loadItems, saveItems } from './api.js'
 import { RunBar, RunOut, Inputs, Recent } from './ScriptView.jsx'
+import { setEdCtx } from './edctx.js'
 
 export default {
   name: 'nptool_runner', title: tr('np_title'), unit: tr('np_unit'), key: 'np',
@@ -21,7 +22,7 @@ export default {
     clone: false,
     canAdd: () => false,
     // The top bar: how to run it (mode, events, seed, Run); the Run field below follows the run.
-    actions: (f) => (f.id ? <RunBar s={f} /> : null),
+    actions: (f, setF, ctx) => { setEdCtx(ctx); return f.id ? <RunBar s={f} /> : null },
     // Every field's title in the service's colour.
     applies: () => ({ color: 'var(--rk-brand, #c2410c)', fields: null }),     // no +new: a new script comes from the project's own generator (make_scripts_*.py)
     fields: [

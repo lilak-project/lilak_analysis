@@ -22,6 +22,7 @@
   background: var(--rk-panel); color: var(--rk-text); border: 1px solid var(--rk-edge); }
 .np-ro { margin: 0; overflow: auto; white-space: pre; max-height: 60vh; }
 .np-tbl { border-collapse: collapse; font-size: var(--fs-small); }
+.np-tbl th { padding: 2px 8px 2px 0; text-align: left; font-weight: 400; color: var(--rk-dim); border-bottom: 1px solid var(--rk-edge); white-space: nowrap; }
 .np-tbl td { padding: 2px 8px 2px 0; border-bottom: 1px solid var(--rk-edge); }
 .np-tbl td.num { text-align: right; font-family: var(--font-mono); }
 .np-runs { display: flex; flex-direction: column; min-height: 0; }
@@ -63,3 +64,36 @@
   background: var(--rk-panel); border: 1px solid var(--rk-edge);
 }
 .np-pick-menu .rl-btn { border: 0; text-align: left; white-space: nowrap; }
+
+/* A table inside a record's row (run records): as wide as the row, its own scroll. */
+.np-fieldtbl { width: 100%; max-height: 50vh; overflow: auto; border: 1px solid var(--rk-line); }
+.np-files { font-size: var(--rk-fs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-gone { color: var(--rk-mute); }
+.np-recline { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.np-recline .rl-mono { overflow-wrap: anywhere; }
+/* A history run's files, open below its row (run records): hung from the row by the service's colour
+   down its left edge, a section a thing (input, kept inputs, output, command), each list in a box. */
+.np-fieldtbl .rl-row.on { box-shadow: inset 3px 0 0 var(--rk-brand, var(--rk-cite-t)); }
+.np-more { margin: 0 0 6px; padding: 4px 10px 8px 14px; font-size: var(--rk-fs);
+  border-left: 3px solid var(--rk-brand, var(--rk-cite-t)); border-bottom: 1px solid var(--rk-edge);
+  background: color-mix(in srgb, var(--rk-brand, var(--rk-cite-t)) 5%, var(--rk-panel)); }
+.np-sec { display: grid; grid-template-columns: 100px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 6px 0; }
+.np-sec + .np-sec { border-top: 1px dashed var(--rk-line); }
+.np-sec-k { color: var(--rk-dim); padding-top: 3px; }
+.np-sec-v { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.np-sec-a { display: flex; gap: 6px; padding-top: 1px; }
+.np-sec-path { overflow-wrap: anywhere; }
+.np-flist { border: 1px solid var(--rk-line); background: var(--rk-panel); }
+.np-frow { display: flex; justify-content: space-between; gap: 12px; padding: 2px 8px; }
+.np-frow + .np-frow { border-top: 1px solid var(--rk-line); }
+.np-frow .rl-mono { min-width: 0; overflow-wrap: anywhere; }
+.np-frow .rl-hint { flex: none; }
+.np-code { margin: 0; padding: 6px 8px; border: 1px solid var(--rk-line); background: var(--rk-gut);
+  white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--rk-fs); }
+.np-picks { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.rl-in.np-text { font-family: var(--font-mono); font-size: var(--rk-fs); white-space: pre; height: 60vh; }
+.np-more .rl-mono, .np-more .rl-hint { font-size: var(--rk-fs); }
+/* Home's view switch: one width for both its words (By folder / Run records, 폴더별 / 기록장). */
+.rl-btn.np-view-btn { width: 6.4em; padding: 0 4px; justify-content: center; text-align: center; }
+.rl-btn.np-send { background: color-mix(in srgb, #eab308 26%, var(--rk-panel)); border-color: color-mix(in srgb, #ca8a04 70%, var(--rk-panel)); }   /* lilak flow's flow button colour */
+.np-runbox { display: flex; flex-direction: column; gap: 8px; }   /* the status line apart from the log under it */

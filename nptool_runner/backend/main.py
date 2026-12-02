@@ -63,6 +63,12 @@ def _mode(name: str, line: str) -> dict:
             "detector": _opt(line, "detector"), "reaction": _opt(line, "reaction")}
 
 
+def _default(modes: list) -> dict:
+    """The mode a script runs in unless told otherwise: flat, else the first that runs here."""
+    return next((m for m in modes if m["mode"] == "flat" and m["runnable"]), None) \
+        or next((m for m in modes if m["runnable"]), modes[0])
+
+
 def script_info(p: Path) -> dict | None:
     """What a run script starts, read from its run_manager line(s); None for any other script.
     `modes` lists the ways it runs; `multi` means the mode goes first on its command line."""
@@ -78,7 +84,7 @@ def script_info(p: Path) -> dict | None:
         line = m.group(1)
         mode = _opt(line, "mode") or ("flat" if re.search(r"--flat\b", line) else "batch")
         modes = [_mode(mode, line)]
-    first = next((m for m in modes if m["runnable"]), modes[0])
+    first = _default(modes)
     return {"label": first["label"], "detector": first["detector"], "reaction": first["reaction"],
             "mode": first["mode"], "kind": " ".join(m["mode"] for m in modes), "events": first["events"],
             "modes": modes, "multi": multi, "runnable": any(m["runnable"] for m in modes),
@@ -119,7 +125,7 @@ def scan() -> list:
             if p.is_symlink():
                 continue
             info = script_info(p)
-            if not info:
+            if not info or not info["multi"]:     # only run_<name>.sh MODE: one script for every way of running
                 continue
             rel = p.relative_to(base).as_posix()
             out.append({"id": rel, "name": p.stem, "project": d.relative_to(base).as_posix(), "path": str(p),
@@ -134,8 +140,8 @@ def script_path(item_id: str) -> Path:
     p = (base / str(item_id)).resolve()
     if base not in p.parents or p.suffix != ".sh" or not p.is_file():
         raise HTTPException(404, say("모르는 스크립트입니다.", "Unknown script."))
-    if p.parent not in project_dirs() or not script_info(p):
-        raise HTTPException(400, say("run_manager.py로 런을 시작하는 스크립트가 아닙니다.", "Not a script that starts a run through run_manager.py."))
+    if p.parent not in project_dirs() or not (script_info(p) or {}).get("multi"):
+        raise HTTPException(400, say("run_<이름>.sh MODE 꼴(방식마다 한 줄, run_manager.py로 시작)의 스크립트만 다룹니다.", "Only run_<name>.sh MODE scripts (a line a mode, started through run_manager.py) are handled here."))
     return p
 
 
@@ -196,7 +202,11 @@ def put_items(body: dict = Body(...), me: dict = Depends(manager)):
             kept[rec["id"]] = rec
         else:
             kept.pop(rec["id"], None)
-    DOC.write({**cur, "kept": list(kept.values())}, me.get("email") or me.get("username") or "", replaces=cur)
+    settings = dict(cur.get("settings") or {})
+    if isinstance(body.get("record_favs"), list):          # the starred run records: project folders that keep one
+        have = {d.relative_to(PROJECTS.resolve()).as_posix() for d in project_dirs()}
+        settings["record_favs"] = sorted({str(p) for p in body["record_favs"] if str(p) in have})
+    DOC.write({**cur, "kept": list(kept.values()), "settings": settings}, me.get("email") or me.get("username") or "", replaces=cur)
     return items()
 
 
@@ -257,7 +267,7 @@ def exec_start(body: dict = Body(...), me: dict = Depends(manager)) -> dict:
     info = script_info(s)
     want = str(body.get("mode") or "")
     mode = next((m for m in info["modes"] if m["mode"] == want), None) if want else \
-        next((m for m in info["modes"] if m["runnable"]), None)
+        _default(info["modes"])
     if not mode:
         raise HTTPException(400, say(f"이 스크립트에 없는 방식입니다: {want}", f"This script has no mode {want}."))
     if not mode["runnable"]:

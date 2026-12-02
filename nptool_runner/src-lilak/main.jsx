@@ -6,10 +6,12 @@ import 'racklist/rack.css'
 import { tr } from 'lilak-ui/i18n.jsx'
 import def from './def.jsx'
 import DirView from './DirView.jsx'
+import { LedgerView } from './Ledgers.jsx'
 import RunsView, { ConfigView, openConfig, lastRuns, keyOf } from './RunsView.jsx'
 
 // A run's kept inputs, read only, in an editor pane: who is `project#run#kind`.
-const editors = { config: (tab, api) => <ConfigView who={tab.who} api={api} /> }
+// A project's ledger (<folder>_runs.tsv): who is the project.
+const editors = { config: (tab, api) => <ConfigView who={tab.who} api={api} />, ledger: (tab, api) => <LedgerView who={tab.who} api={api} /> }
 
 // The menu's pick row: on the run log, open the picked runs' kept inputs; on home, the kit's own.
 const pick = (api) => {

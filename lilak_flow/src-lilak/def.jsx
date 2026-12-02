@@ -44,17 +44,17 @@ function Bar({ f, ctx }) {
           the tab in sight, and for a file with no run (it has no board). The toolbox is the kit's tool
           button on the right (item.tool). */}
       {ctx?.openTab ? (
-        <button type="button" className="rl-btn on av-flow-btn" disabled={onBoard || !f.flow} title={f.flow ? '' : tr('av_no_board')}
+        <button type="button" className="rl-btn av-bar-btn av-flow-btn" disabled={onBoard || !f.flow} title={f.flow ? '' : tr('av_no_board')}
           onClick={() => ctx.openTab({ id: `flow:${f.id}`, kind: 'view', view: 'flow', who: f.id, label: f.name })}>
           {tr('av_open_board')}
         </button>
       ) : null}
-      <button key={blink} type="button" className={`rl-btn rl-swap${locked ? ' on' : ''}${blink ? ' av-blink' : ''}`} aria-pressed={locked} title={tr(locked ? 'av_unlock_hint' : 'av_lock_hint')}
+      <button key={blink} type="button" className={`rl-btn av-bar-btn${locked ? ' on' : ''}${blink ? ' av-blink' : ''}`} aria-pressed={locked} title={tr(locked ? 'av_unlock_hint' : 'av_lock_hint')}
         {...press(() => toggleLock(f.id))}>{tr(locked ? 'av_unlock' : 'av_lock')}</button>
-      <button type="button" className={`rl-btn rl-swap${compact ? ' on' : ''}`} aria-pressed={compact} title={tr(compact ? 'av_full_hint' : 'av_compact_hint')}
+      <button type="button" className={`rl-btn av-bar-btn${compact ? ' on' : ''}`} aria-pressed={compact} title={tr(compact ? 'av_full_hint' : 'av_compact_hint')}
         {...press(toggleCompact)}>{tr(compact ? 'av_full' : 'av_compact')}</button>
       {f.flow && guided && ctx?.openEdit ? (
-        <button type="button" className="rl-btn av-guide-btn" title={scope?.cls ? tr('av_g_hint_cls', scope.cls) : tr(`av_g_hint_${which}`)}
+        <button type="button" className="rl-btn av-bar-btn av-guide-btn" title={scope?.cls ? tr('av_g_hint_cls', scope.cls) : tr(`av_g_hint_${which}`)}
           onClick={() => { freshGuide(which, f.id); ctx.openEdit({ id: `guide:${which}:${f.id}`, kind: 'guide', who: `${which}|${f.id}`, label: `${tr('av_g_tab')} · ${named}` }) }}>
           Guide
         </button>

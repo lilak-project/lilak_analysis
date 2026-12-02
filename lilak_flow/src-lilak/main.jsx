@@ -22,7 +22,7 @@ const views = {
 // A file's parameters after Init, read only: who is the file's id.
 const editors = {
   code: (tab) => { const [cls, kind] = (tab.who || '').split('.'); return <CodeView cls={cls} kind={kind} /> },
-  init: (tab) => <InitView id={tab.who} />,
+  init: (tab, api) => <InitView id={tab.who} onClose={() => api.closeEdit(tab.id)} />,
   // A logbook log this page wrote (an Init or Run): who is its id.
   log: (tab) => <LogView svc="logbook" proj={logbookProject()} id={tab.who} />,
   // Another service's record: who is `svc/proj/id` (the parameters set a run used).

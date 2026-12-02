@@ -56,7 +56,28 @@ printf "%s\\n" "$result"
 (proj / "flat_demo.sh").write_text(script)
 (proj / "viewer_demo.sh").write_text(script.replace("--events 100 --record-track --flat", "--mode viewer"))
 (proj / "clean.sh").write_text("rm -f data/*.root\n")
-for s in ("flat_demo.sh", "viewer_demo.sh", "clean.sh"):
+multi = '''#!/bin/bash
+set -e
+cd "$(dirname "$0")"
+manager=(python3 ../common/run_manager.py)
+mode="${1:-}"
+case "$mode" in
+    batch) run=(--label L --detector input/d.detector --reaction input/r.reaction --snapshot --events 100 --record-track); label=L; kind=sim ;;
+    flat) run=(--label L --detector input/d.detector --reaction input/r.reaction --snapshot --events 100 --record-track --flat); label=L; kind=flat ;;
+    viewer) run=(--label L.viewer --detector input/d.detector --reaction input/r.reaction --snapshot --mode viewer); label=L.viewer; kind=sim ;;
+    *) exit 1 ;;
+esac
+shift
+if [[ "${1:-}" == "--replay" ]]; then
+    shift
+    result=$("${manager[@]}" replay --project-output --snapshot --expected-label "$label" --expected-kind "$kind" "$@")
+else
+    result=$("${manager[@]}" run "${run[@]}" "$@")
+fi
+printf "%s\\n" "$result"
+'''
+(proj / "run_demo.sh").write_text(multi)
+for s in ("flat_demo.sh", "viewer_demo.sh", "clean.sh", "run_demo.sh"):
     (proj / s).chmod(0o755)
 (proj / "input" / "d.detector").write_text("ATOMX\n  Gas_Pressure = 0.3 bar\n")
 (proj / "input" / "r.reaction").write_text("Beam\n  Energy= 120 MeV\n")
@@ -68,14 +89,15 @@ import main   # noqa: E402
 main.app.dependency_overrides[manager] = lambda: {"email": "t@t"}
 c = TestClient(main.app)
 
-# The items: the scripts that start runs through run_manager.py, nothing else.
+# The items: only run_<name>.sh MODE scripts (one for every way of running); the one-mode scripts
+# (flat_demo, viewer_demo) and anything else are left out. Unless told, a script runs flat.
 items = c.get("/api/np/items").json()["scripts"]
 got = {s["name"]: s for s in items}
-assert sorted(got) == ["flat_demo", "viewer_demo"], sorted(got)
-f = got["flat_demo"]
-assert (f["project"], f["label"], f["kind"], f["mode"], f["events"], f["runnable"], f["replay"]) == \
-    ("set/demo", "L", "flat", "flat", 100, True, True), f
-assert got["viewer_demo"]["runnable"] is False
+assert sorted(got) == ["run_demo"], sorted(got)
+f = got["run_demo"]
+assert (f["project"], f["label"], f["mode"], f["events"], f["runnable"], f["replay"], f["multi"]) == \
+    ("set/demo", "L", "flat", 100, True, True, True), f
+assert c.post("/api/np/exec", json={"id": "set/demo/flat_demo.sh"}).status_code == 400
 assert main.script_info(proj / "viewer_demo.sh")["modes"][0]["mode"] == "viewer"
 assert main._opt('run --label L --mode handle "$@")', "mode") == "handle"
 print("scan ok")
@@ -107,12 +129,12 @@ def wait(rid, t=15):
 rid = c.post("/api/np/exec", json={"id": f["id"], "events": 5}).json()["rid"]
 st = wait(rid)
 assert st["ok"] and st["run"] == 1 and st["events"] == 30 and st["output"] == "data/demo_0001.flat.root", st
-assert c.post("/api/np/exec", json={"id": got["viewer_demo"]["id"]}).status_code == 400
+assert c.post("/api/np/exec", json={"id": f["id"], "mode": "viewer"}).status_code == 400
 assert c.post("/api/np/exec", json={"id": f["id"], "events": 0}).status_code == 400
 assert c.post("/api/np/exec", json={"id": f["id"], "events": "1; rm -rf /"}).status_code in (400, 422, 500)
 # A replay gets a new number, as run_manager gives it.
 st = wait(c.post("/api/np/exec", json={"id": f["id"], "replay": 1}).json()["rid"])
-assert st["ok"] and st["run"] == 2 and st["args"] == ["--replay", "--run", "1"], st
+assert st["ok"] and st["run"] == 2 and st["args"] == ["flat", "--replay", "--run", "1"], st
 print("run ok")
 
 # Stop: the script and what it started end together.
@@ -164,6 +186,10 @@ cfg = c.get("/api/np/config", params={"project": "set/demo", "run": 1}).json()
 assert [x["name"] for x in cfg["files"]] == ["input/d.detector"], cfg
 assert c.get("/api/np/config", params={"project": "../x", "run": 1}).status_code == 404
 assert len(c.get("/api/np/execs").json()) == 5
+# A starred run record is kept in settings, and only a project folder that is one.
+v = c.get("/api/np/items").json()["version"]
+d = c.put("/api/np/items", json={"version": v, "scripts": [], "record_favs": ["set/demo", "../etc", "nope"]}).json()
+assert d["settings"]["record_favs"] == ["set/demo"], d["settings"]
 print("ledger ok")
 
 # One script for every way of running a setup (run_<name>.sh MODE …): one item, a mode per press.

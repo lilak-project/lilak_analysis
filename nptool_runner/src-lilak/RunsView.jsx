@@ -5,9 +5,12 @@
  */
 import './strings.js'
 import { useCallback, useEffect, useState } from 'react'
-import { RackTable, RackRow, useColumnWidths, press } from 'racklist'
+import { RackTable, RackRow, RackField, RackActions, useColumnWidths, press } from 'racklist'
 import { tr } from 'lilak-ui/i18n.jsx'
-import { listRuns, runConfig, startRun, viewerHref } from './api.js'
+import { listRuns, runConfig, startRun } from './api.js'
+import { ViewerOff, InFiles, OutFile } from './ScriptView.jsx'
+
+const TONE = 'var(--rk-brand, #c2410c)'          // the field titles in the service's colour, as every editor here
 import { hitIn, startPick } from './pick.js'
 
 const COLS = [
@@ -20,6 +23,7 @@ const COLS = [
   { k: 'events', label: 'np_c_events', w: 80, num: true },
   { k: 'seed', label: 'np_c_seed', w: 100, num: true },
   { k: 'status', label: 'np_c_status', w: 90 },
+  { k: 'input', label: 'np_c_input', w: 260, min: 80 },
   { k: 'output', label: 'np_c_output', w: 90 },
 ]
 export let lastRuns = []
@@ -59,7 +63,7 @@ export default function RunsView({ api }) {
               run: r.run, when: (r.time_utc || '').slice(0, 16).replace('T', ' '), project: r.project,
               label: <span title={tr('np_runs_hint')}>{r.label}</span>, kind: r.kind, events: r.events, seed: r.seed,
               status: <span className={`np-st ${r.status}`}>{tr(`np_st_${r.status}`)}</span>,
-              output: r.exists ? <span title={r.output_path}>{size(r.size)}</span> : '' }} />
+              output: r.exists ? <span title={r.output_path}>{size(r.size)}</span> : '', input: <InFiles r={r} /> }} />
         ))}
       </RackTable>
       {err ? <div className="np-say np-bad">{err}</div> : runs && !shown.length ? <div className="np-say">{tr('np_none_runs')}</div> : null}
@@ -75,28 +79,44 @@ export function ConfigView({ who, api }) {
   const [say, setSay] = useState('')
   const [at, setAt] = useState(0)
   useEffect(() => { runConfig(project, run).then(setCfg, (e) => setErr(e.message)) }, [project, run])
-  const r = lastRuns.find((x) => keyOf(x) === who)
+  // The run's ledger line: from the list already read, else read here (a tab kept over a reload).
+  const [found, setFound] = useState(null)
+  const r = lastRuns.find((x) => keyOf(x) === who) || found
+  useEffect(() => {
+    if (!lastRuns.some((x) => keyOf(x) === who)) listRuns(project).then((l) => setFound(l.find((x) => keyOf(x) === who) || null), () => {})
+  }, [who, project])
   // The script that runs this label (the replay goes through it, as by hand).
   const modeOf = (s) => (s.modes || []).find((m) => m.label === r.label && m.kind === kind && m.runnable)
   const script = r && (api.doc?.scripts || []).find((s) => s.project === project && s.replay && modeOf(s))
   const replay = () => startRun({ id: script.id, mode: modeOf(script).mode, replay: Number(run) }).then(() => { setSay(''); api.openItem(script.id) }, (e) => setSay(e.message))
   const f = cfg?.files?.[at]
+  // A rack record: the bar (replay, data viewer, tool, close), then labelled rows.
   return (
-    <div className="np-view">
-      <div className="np-runline">
-        <span className="np-meta rl-hint">{tr('np_cfg_meta', project, run, r)}</span>
+    <div className="rl-edit">
+      <RackActions onClose={() => api.closeEdit(`cfg:${who}`)} extra={<>
         {r ? <button type="button" className="rl-btn" disabled={!script} title={script ? tr('np_replay_hint') : tr('np_no_script')} {...press(replay)}>{tr('np_replay')}</button> : null}
-        {r?.exists ? <a className="rl-btn" href={viewerHref(r.output_path)} target="_blank" rel="noreferrer" title={tr('np_viewer_hint')}>{tr('np_open_viewer')}</a> : null}
+        {r?.exists ? <ViewerOff /> : null}
+      </>} />
+      <div className="rl-rec">
+        <RackField label={tr('np_c_run')} tone={TONE}><span>{tr('np_cfg_meta', project, run, r)}</span></RackField>
+        {r ? <RackField label={tr('np_in')} tone={TONE}><span className="rl-mono">{[r.detector, r.reaction].filter(Boolean).join('  ·  ')}</span></RackField> : null}
+        {r ? <RackField label={tr('np_out')} tone={TONE}><OutFile r={r} /></RackField> : null}
+        {say ? <RackField label="" tone={TONE}><span className="np-bad">{say}</span></RackField> : null}
+        <RackField label={tr('np_cfg_files')} tone={TONE}>
+          {err ? <span className="np-bad">{err}</span> : !cfg ? <span className="rl-hint">{tr('np_loading')}</span> : <>
+            <span className="rl-mono rl-hint">{cfg.path}</span>
+            <span className="np-picks">
+              {cfg.files.map((x, i) => <button key={x.name} type="button" className={`rl-btn${i === at ? ' on' : ''}`} title={`${x.name} · ${size(x.size)}`}
+                {...press(() => setAt(i))}>{x.name.split('/').pop()}</button>)}
+            </span>
+          </>}
+        </RackField>
+        {f ? (
+          <RackField label={tr('np_cfg_text')} tone={TONE}>
+            <textarea className="rl-in np-text" readOnly spellCheck={false} value={f.text ?? `(${size(f.size)})`} title={`${cfg.path}/${f.name}`} />
+          </RackField>
+        ) : null}
       </div>
-      {say ? <p className="rl-msg np-bad">{say}</p> : null}
-      {err ? <p className="rl-msg np-bad">{err}</p> : !cfg ? <p className="rl-msg">{tr('np_loading')}</p> : (
-        <>
-          <div className="np-h">{tr('np_cfg_files')}
-            {cfg.files.map((x, i) => <button key={x.name} type="button" className={`rl-btn${i === at ? ' on' : ''}`} {...press(() => setAt(i))}>{x.name.split('/').pop()}</button>)}
-          </div>
-          {f ? <pre className="np-text np-ro" title={`${cfg.path}/${f.name}`}>{f.text ?? `(${size(f.size)})`}</pre> : null}
-        </>
-      )}
     </div>
   )
 }

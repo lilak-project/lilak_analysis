@@ -34,7 +34,10 @@ LILAK_PATH = Path(os.environ.get("LILAK_PATH") or Path.home() / "Research" / "li
 # scratch: a folder everyone in this project shares, outside LILAK's git, for files tried and thrown away.
 SCRATCH = (DATA / "scratch").resolve()
 SCRATCH.mkdir(parents=True, exist_ok=True)
-ROOTS = {"lilak": LILAK_PATH, "scratch": SCRATCH}
+# nptool_runner: the files nptool runner's "> LILAK" makes from a run's flat output, one folder a run record.
+NPTOOL = (DATA / "nptool_runner").resolve()
+NPTOOL.mkdir(parents=True, exist_ok=True)
+ROOTS = {"lilak": LILAK_PATH, "scratch": SCRATCH, "nptool_runner": NPTOOL}
 ITEM_SUFFIX = ".mac"
 SKIP_DIRS = {"build", ".git", "node_modules", "data", "meta"}
 FLOW_GROUPS = {"lilak", "LKRun"}          # a file with either is a run: it opens as a flow board
@@ -225,7 +228,7 @@ def scan(root: str) -> list:
             rel = p.relative_to(base)
             st = p.stat()
             # lilak/macros/x.mac is LILAK's own; tebat/macros/x.mac is the tebat project's.
-            # scratch/a/x.mac is scratch's, whatever its folder.
+            # scratch/a/x.mac is scratch's, nptool_runner/a/x.mac nptool_runner's, whatever its folder.
             project = rel.parts[0] if root == "lilak" and (len(rel.parts) > 2 or rel.parts[0] != "macros") else root
             out.append({"id": f"{root}:{rel.as_posix()}", "name": p.stem, "path": rel.as_posix(),
                         "project": project if len(rel.parts) > 1 else root,
@@ -770,7 +773,7 @@ def exec_start(body: dict = Body(...), _: dict = Depends(manager)) -> dict:
     backup = backup_output(str(body.get("id")))
     _find_root()
     proc = subprocess.Popen([sys.executable, str(RUNNER), str(p), mode], stdout=log.open("w"), stderr=subprocess.STDOUT,
-                            stdin=subprocess.DEVNULL, env={**os.environ, "LILAK_PATH": str(LILAK_PATH), "LILAK_RUN_ROOTS": str(SCRATCH)})
+                            stdin=subprocess.DEVNULL, env={**os.environ, "LILAK_PATH": str(LILAK_PATH), "LILAK_RUN_ROOTS": os.pathsep.join(str(b) for k, b in ROOTS.items() if k != "lilak")})
     _runs[rid] = {"id": body.get("id"), "mode": mode, "log": log, "proc": proc, "start": datetime.now(timezone.utc), "backup": backup}
     return {"rid": rid, "backup": backup}
 

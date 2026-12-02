@@ -5,12 +5,13 @@ import { tr } from 'lilak-ui/i18n.jsx'
 import Icon from 'lilak-ui/icons.jsx'
 import { treeOf, allDirs } from './tree.js'
 import { hitIn, startPick } from './pick.js'
+import { LedgerList } from './Ledgers.jsx'
 
 // Home, as lilak flow's: the run scripts by their folders under the projects root (a folder opens or
 // folds by a click on its line), or all in one list. A click picks a script, a right click opens its
 // editor. Which folders are open is kept per browser; a search opens every folder that holds a match.
 const KEY = 'nptool_runner.dirs.open'
-const MODE = 'nptool_runner.dirs.mode'     // 'tree' (by folder) or 'files' (every script, the last changed first)
+const MODE = 'nptool_runner.dirs.mode'     // 'tree' (by folder) or 'ledgers' (every _runs.tsv)
 const FAVS = 'nptool_runner.dirs.favs'     // only the favourites shown
 const COLS = [
   { k: 'chk', label: '', w: 26, fix: true },
@@ -45,9 +46,8 @@ export default function DirView({ api }) {
   const flip = (p) => { const s = new Set(open); s.has(p) ? s.delete(p) : s.add(p); keep(s) }
   const isOpen = (p) => !!q || open.has(p)
   useEffect(() => { startPick(api); return () => startPick(api) }, [])   // eslint-disable-line react-hooks/exhaustive-deps
-  const [mode, setModeNow] = useState(() => load(MODE, 'tree'))
+  const [mode, setModeNow] = useState(() => (load(MODE, 'tree') === 'ledgers' ? 'ledgers' : 'tree'))   // 'files' is gone: by folder
   const setMode = (m) => { setModeNow(m); save(MODE, m) }
-  const flat = useMemo(() => [...shown].sort((a, b) => (isFav(api.def, b) - isFav(api.def, a)) || String(b.updated).localeCompare(String(a.updated))), [shown, api.def])
 
   const { drag, sized } = useColumnWidths('nptool_runner.dirs.cols', COLS)
   const cols = sized(COLS.map((c) => ({ ...c, label: c.label && tr(c.label) })), Infinity)
@@ -89,13 +89,16 @@ export default function DirView({ api }) {
           <button type="button" className="rl-btn rl-swap" onClick={() => keep(allOpen ? new Set() : new Set(allDirs(tree)))}>
             {tr(allOpen ? 'np_t_shut_all' : 'np_t_open_all')}</button>
         )}
-        <span className="av-tag">{tr('np_dirs_count', shown.length)}</span>
+        <span className="av-tag">{mode === 'ledgers' ? tr('np_lg_hint') : tr('np_dirs_count', shown.length)}</span>
         <button type="button" className={`rl-btn${favOnly ? ' on' : ''}`} aria-pressed={favOnly} onClick={() => setFavOnly(!favOnly)}>{tr('np_dirs_favs')}</button>
-        <button type="button" className="rl-btn rl-swap" title={tr(mode === 'tree' ? 'np_dirs_to_files' : 'np_dirs_to_tree')}
-          onClick={() => setMode(mode === 'tree' ? 'files' : 'tree')}>{tr(mode === 'tree' ? 'np_dirs_tree' : 'np_dirs_files')}</button>
+        {/* How home lists: by folder, or every project's run record (its _runs.tsv). */}
+        <button type="button" className="rl-btn np-view-btn" title={tr(mode === 'tree' ? 'np_dirs_to_ledgers' : 'np_dirs_to_tree')}
+          onClick={() => setMode(mode === 'tree' ? 'ledgers' : 'tree')}>{tr(`np_dirs_m_${mode}`)}</button>
       </div>
-      <RackTable cols={cols} onDrag={drag('')}>{mode === 'files' ? flat.map((f) => file(f, -1, true)) : <>{favTop.map((f) => file(f, -1, true, true))}{body(tree, 0)}</>}</RackTable>
-      {!shown.length && <div className="av-say">{tr('np_dirs_none')}</div>}
+      {mode === 'ledgers' ? <LedgerList api={api} favOnly={favOnly} /> : (<>
+        <RackTable cols={cols} onDrag={drag('')}><>{favTop.map((f) => file(f, -1, true, true))}{body(tree, 0)}</></RackTable>
+        {!shown.length && <div className="av-say">{tr('np_dirs_none')}</div>}
+      </>)}
     </div>
   )
 }
