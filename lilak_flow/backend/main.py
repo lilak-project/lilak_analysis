@@ -398,7 +398,7 @@ def find_include(here: Path, value: str) -> dict:
 
     def env(m):
         name, _, default = m.group(1).partition(":-")
-        return os.environ.get(name) or default
+        return env_value(name) or default
     v = re.sub(r"e\{([^}]*)\}", env, v).lstrip("!")
     if not v:
         return {"state": "unknown"}
@@ -517,6 +517,19 @@ def classes(_: dict = Depends(manager)) -> dict:
 
 
 ENV_RX = re.compile(r"e\{([A-Za-z_]\w*)")
+# The portal's settings and anything named like a secret never reach a run, an Init or a page
+# (a .mac's e{PORTAL_SERVICE_KEY} reads empty), as nptool runner's run_env.
+SECRET_RX = re.compile(r"^PORTAL_|KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL", re.IGNORECASE)
+
+
+def run_env(env=None) -> dict:
+    """This process's environment without the secrets (SECRET_RX)."""
+    return {k: v for k, v in (os.environ if env is None else env).items() if not SECRET_RX.search(k)}
+
+
+def env_value(name: str) -> str:
+    """An e{NAME} as a run here reads it: empty for a secret's name."""
+    return "" if SECRET_RX.search(name) else os.environ.get(name, "")
 _env_lock = threading.Lock()
 
 
@@ -534,14 +547,20 @@ def init(body: dict = Body(...), _: dict = Depends(manager)) -> dict:
     """The file's parameters as LILAK holds them after Init (a dry one: no output, no log kept),
     includes read, references and conditions applied. `env` sets e{…} for this run only."""
     p = item_path(body.get("id"))
-    env = {k: str(v) for k, v in (body.get("env") or {}).items() if re.fullmatch(r"[A-Za-z_]\w*", k) and str(v)}
+    env = {k: str(v) for k, v in (body.get("env") or {}).items()
+           if re.fullmatch(r"[A-Za-z_]\w*", k) and str(v) and not SECRET_RX.search(k)}
     _lilak()
     _find_root()
     _pin_nplib()
     import lilak_parameter_editor as pe
     # ponytail: one Init at a time, since the run's environment is this process's; a per-run env if they queue up.
     with _env_lock:
+        # The Init's ROOT starts from this process's environment (lilak_parameter_editor copies it):
+        # the secrets are taken out for its time, as a run never gets them.
+        hidden = {k: os.environ[k] for k in list(os.environ) if SECRET_RX.search(k)}
         was = {k: os.environ.get(k) for k in env}
+        for k in hidden:
+            del os.environ[k]
         os.environ.update(env)
         try:
             r = pe.run_root_macro_with_parameter(p.read_text(encoding="utf-8", errors="replace") + "\nlilak/print par\n",
@@ -549,6 +568,7 @@ def init(body: dict = Body(...), _: dict = Depends(manager)) -> dict:
         finally:
             for k, v in was.items():
                 os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+            os.environ.update(hidden)
     pars = init_values(r.get("stdout", ""))
     return {"pars": pars, "returncode": r.get("returncode", 0),
             "tail": "" if pars else (r.get("stdout", "")[-3000:] + "\n" + r.get("stderr", "")[-2000:])}
@@ -719,7 +739,7 @@ def _draw(p: Path) -> dict:
                 out["helpers"][cls] = sorted(g for g in gs if g != cls and g not in RUN_GROUPS)
     # The e{…} this file names, with this server's value (an Init here sees that one).
     names = sorted({n for r in out.get("rows") or [] for n in ENV_RX.findall(str(r.get("value") or ""))})
-    out["env"] = {n: os.environ.get(n, "") for n in names}
+    out["env"] = {n: env_value(n) for n in names}
     return out
 
 
@@ -773,7 +793,7 @@ def exec_start(body: dict = Body(...), _: dict = Depends(manager)) -> dict:
     backup = backup_output(str(body.get("id")))
     _find_root()
     proc = subprocess.Popen([sys.executable, str(RUNNER), str(p), mode], stdout=log.open("w"), stderr=subprocess.STDOUT,
-                            stdin=subprocess.DEVNULL, env={**os.environ, "LILAK_PATH": str(LILAK_PATH), "LILAK_RUN_ROOTS": os.pathsep.join(str(b) for k, b in ROOTS.items() if k != "lilak")})
+                            stdin=subprocess.DEVNULL, env={**run_env(), "LILAK_PATH": str(LILAK_PATH), "LILAK_RUN_ROOTS": os.pathsep.join(str(b) for k, b in ROOTS.items() if k != "lilak")})
     _runs[rid] = {"id": body.get("id"), "mode": mode, "log": log, "proc": proc, "start": datetime.now(timezone.utc), "backup": backup}
     return {"rid": rid, "backup": backup}
 

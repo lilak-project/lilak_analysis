@@ -9,8 +9,7 @@
 import { authHeaders, linkProject } from 'racklist'
 
 // ponytail: one template (ATOMX); a flat file of another detector needs its own task and template.
-const TEMPLATE = 'lilak:atomx/macros_simulation/run_digi.mac'
-const KEEP = 'ATNPFlatDriftElectronTask'
+import { TEMPLATE, tossText, tossPlace } from './tosstext.js'
 const flowBase = () => `/pp/lilak_flow/${linkProject('lilak_flow') || 'flows'}`
 
 async function ask(path, init) {
@@ -20,38 +19,9 @@ async function ask(path, init) {
   return { status: r.status, ok: r.ok, body }
 }
 
-/** The template's text for this run: its tasks down to KEEP, includes made absolute (the file lives
- *  elsewhere), the run's output as input, the run's number as LILAK's. Exported for its check. */
-export function tossText(text, { output, run, label, project }) {
-  const tasks = new Set()
-  const out = [`# from nptool runner: ${project} run ${run} (${label}), made from ${TEMPLATE}`, '']
-  for (const ln of text.split('\n')) {
-    const t = ln.trim()
-    const add = t.match(/^lilak\/add\s+(\S+)/)
-    if (add && /Task$/.test(add[1]) && add[1] !== KEEP) { tasks.add(add[1]); continue }
-    const grp = t.match(/^([A-Za-z]\w*)\//)
-    if (grp && tasks.has(grp[1])) continue
-    if (/^#?\s*ATNPFlatDriftElectronTask\/InputFileName\b/.test(t)) continue
-    // The template's includes (config_atomx.mac: the electronics mapping) are not needed: the drift
-    // fills geometry pads (RequireMappedPad false), and LKMicromegas takes Mapping none (LILAK 2026-12-03).
-    if (/^\s*</.test(ln)) continue
-    if (/^lilak\/add\s+AToMX\b/.test(t)) { out.push(ln, 'atomx/Mapping  none  # no electronics mapping: geometry pads only (RequireMappedPad false)'); continue }
-    if (/^ATNPFlatDriftElectronTask\/RequireMappedPad\b/.test(t)) { out.push('ATNPFlatDriftElectronTask/RequireMappedPad  false  # with Mapping none, true would drop every pad'); continue }
-    if (/^LKRun\/RunID\b/.test(t)) { out.push(`LKRun/RunID  ${run}  # nptool run`); continue }
-    if (/^#\s*LKRun\/RunID\b/.test(t)) continue
-    if (/^LKRun\/Tag\b/.test(t)) { out.push('LKRun/Tag  drift  # tag'); continue }
-    if (/^ATNPFlatDriftElectronTask\/TreeName\b/.test(t)) out.push(`ATNPFlatDriftElectronTask/InputFileName  ${output}`)
-    out.push(ln)
-  }
-  // Removed tasks' trailing comment block is harmless; collapse blank runs.
-  return out.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n'
-}
-
 /** Make (or find) the file for this run and open it in lilak flow. `open(id, label)` shows it. */
 export async function sendToLilak(r, open) {
-  const folder = r.project.split('/').pop()        // one folder a run record, in lilak flow's nptool_runner root
-  const name = `${r.project.split('/').pop()}_${String(r.run).padStart(4, '0')}_drift`
-  const id = `nptool_runner:${folder}/${name}.mac`
+  const { folder, name, id } = tossPlace(r.project, r.run)   // its record's whole path as folders
   const t = await ask(`file?id=${encodeURIComponent(TEMPLATE)}`)
   if (!t.ok) throw new Error(t.body.detail || `lilak flow: ${t.status}`)
   const made = await ask('new', { method: 'POST', body: JSON.stringify({ root: 'nptool_runner', project: 'nptool_runner', folder, name,

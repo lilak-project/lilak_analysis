@@ -439,3 +439,13 @@ try:
 finally:
     main.require_reach = _rr
 print("class doc ok")
+
+# The portal's secrets never reach a run, an Init or the page: not in the run's environment, and a
+# .mac's e{NAME} for one reads empty (the board's env, a path's check).
+os.environ["PORTAL_SERVICE_KEY"] = "s3cret"
+os.environ["FLOW_PLAIN"] = "plain"
+e = main.run_env()
+assert "PORTAL_SERVICE_KEY" not in e and e.get("FLOW_PLAIN") == "plain"
+assert not any(main.SECRET_RX.search(k) for k in main.run_env({"GITHUB_TOKEN": "a", "DB_PASSWORD": "b", "ELOG_SECRET_KEY": "c", "PATH": "/bin"}))
+assert main.env_value("PORTAL_SERVICE_KEY") == "" and main.env_value("FLOW_PLAIN") == "plain"
+print("secrets ok")
