@@ -105,12 +105,12 @@ let known = new Map()
 export const knownPlaces = () => known
 /** LILAK's own files and its shared ones: not offered for new files, not in the folders tab. */
 export const HIDDEN = new Set(['lilak', 'common', 'examples'])
-/** The root a file is in (`lilak`, `scratch`), from its id. */
+/** The root a file is in (`lilak`, `workspace`, `nptool_runner`), from its id. */
 export const rootOf = (f) => String(f?.id || '').split(':')[0]
-/** A file's folder inside its project (a root's own project, lilak's macros or scratch, has no folder of its own). */
+/** A file's folder inside its project (a root's own project, lilak's macros or workspace, has no folder of its own). */
 export const folderOf = (f) => f.path.split('/').slice(f.project === rootOf(f) ? 0 : 1, -1).join('/')
 export function remember(flows) {
-  known = new Map([['scratch', new Set()]])   // the shared scratch folder is a place, empty or not
+  known = new Map([['workspace', new Set()]])   // the shared workspace folder is a place, empty or not
   for (const f of flows || []) {
     if (!known.has(f.project)) known.set(f.project, new Set())
     if (f.folder) known.get(f.project).add(folderOf(f))
@@ -145,6 +145,8 @@ export const loadClassPars = (cls) => {
   if (!classPars.has(cls)) classPars.set(cls, ask(`classpars?cls=${encodeURIComponent(cls)}`).then((r) => r.body.pars || []))
   return classPars.get(cls)
 }
+/** Every class `lilak/add` takes with LILAK's metadata of it: { classes: [{ cls, kind, brief, doc, gets, registers }] }. */
+export const loadTasks = async () => (await ask('tasks')).body
 export const loadClasses = () => (kinds ||= ask('classes').then((r) => r.body).catch((e) => { kinds = null; throw e }))
 /** The file's parameters after a dry Init: { pars: [[key, value]], returncode, tail }. */
 export const loadInit = async (id, env) => (await ask('init', { method: 'POST', body: JSON.stringify({ id, env }) })).body

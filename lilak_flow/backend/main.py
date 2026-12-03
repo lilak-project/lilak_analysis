@@ -7,6 +7,7 @@ about itself (tags, a note) is kept beside it in the shared document, by id.
 The graph is LILAK's own: `build_graph_model` from
 $LILAK_PATH/macros/lilak_configure_flow_editor.py.
 """
+import json
 import os
 import re
 import shlex
@@ -31,13 +32,16 @@ LILAK_PATH = Path(os.environ.get("LILAK_PATH") or Path.home() / "Research" / "li
 
 # Where the files are, by name. An item's id starts with the name, so another
 # root (a user's workspace) is one more entry here.
-# scratch: a folder everyone in this project shares, outside LILAK's git, for files tried and thrown away.
-SCRATCH = (DATA / "scratch").resolve()
-SCRATCH.mkdir(parents=True, exist_ok=True)
+# workspace: a folder everyone in this project shares, outside LILAK's git, for files made here
+# (named scratch until 2026-12-03: a folder by that name becomes this one).
+WORKSPACE = (DATA / "workspace").resolve()
+if (DATA / "scratch").is_dir() and not WORKSPACE.exists():
+    (DATA / "scratch").rename(WORKSPACE)
+WORKSPACE.mkdir(parents=True, exist_ok=True)
 # nptool_runner: the files nptool runner's "> LILAK" makes from a run's flat output, one folder a run record.
 NPTOOL = (DATA / "nptool_runner").resolve()
 NPTOOL.mkdir(parents=True, exist_ok=True)
-ROOTS = {"lilak": LILAK_PATH, "scratch": SCRATCH, "nptool_runner": NPTOOL}
+ROOTS = {"lilak": LILAK_PATH, "workspace": WORKSPACE, "nptool_runner": NPTOOL}
 ITEM_SUFFIX = ".mac"
 SKIP_DIRS = {"build", ".git", "node_modules", "data", "meta"}
 FLOW_GROUPS = {"lilak", "LKRun"}          # a file with either is a run: it opens as a flow board
@@ -228,7 +232,7 @@ def scan(root: str) -> list:
             rel = p.relative_to(base)
             st = p.stat()
             # lilak/macros/x.mac is LILAK's own; tebat/macros/x.mac is the tebat project's.
-            # scratch/a/x.mac is scratch's, nptool_runner/a/x.mac nptool_runner's, whatever its folder.
+            # workspace/a/x.mac is workspace's, nptool_runner/a/x.mac nptool_runner's, whatever its folder.
             project = rel.parts[0] if root == "lilak" and (len(rel.parts) > 2 or rel.parts[0] != "macros") else root
             out.append({"id": f"{root}:{rel.as_posix()}", "name": p.stem, "path": rel.as_posix(),
                         "project": project if len(rel.parts) > 1 else root,
@@ -514,6 +518,28 @@ def classes(_: dict = Depends(manager)) -> dict:
                     if rx.search(text) and stem not in out[k]:
                         out[k].append(stem)
     return out
+
+
+@app.get("/api/flow/tasks")
+def tasks(_: dict = Depends(manager)) -> dict:
+    """What `lilak/add` can take, each with what LILAK's metadata says of it (meta/docs/<Class>.json,
+    `lilak make_meta`): its kind, its one-line brief, the branches it reads (get) and makes (register).
+    A class with no document is still listed, with nothing more."""
+    out = []
+    for kind, names in classes(_).items():
+        for cls in names:
+            d = {}
+            p = LILAK_PATH / "meta" / "docs" / f"{cls}.json"
+            if p.is_file():
+                try:
+                    d = json.loads(p.read_text(encoding="utf-8"))
+                except ValueError:
+                    d = {}
+            br = [b for b in d.get("branches") or [] if isinstance(b, dict)]
+            pick = lambda a: [{"name": b.get("name") or "", "type": b.get("type") or ""} for b in br if b.get("action") == a]   # noqa: E731
+            out.append({"cls": cls, "kind": kind.rstrip("s"), "brief": str(d.get("brief") or ""), "doc": bool(d),
+                        "gets": pick("get"), "registers": pick("register")})
+    return {"classes": out}
 
 
 ENV_RX = re.compile(r"e\{([A-Za-z_]\w*)")

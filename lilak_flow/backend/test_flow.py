@@ -460,3 +460,16 @@ names = sorted({n for _, rows in main.with_includes(d / "top_x.mac") for r in ro
 main.parse_all = real_parse
 assert names == ["RUN", "TAG"], names
 print("include env ok")
+
+# The task list: every class lilak/add takes, with its metadata (brief, branches read and made).
+(root / "meta" / "docs").mkdir(parents=True, exist_ok=True)
+(root / "meta" / "docs" / "XYTask.json").write_text('{"brief": "does xy", "branches": [{"action": "get", "type": "LKPad", "name": "PadData"}, {"action": "register", "type": "LKHit", "name": "Hit"}]}')
+_cl = main.classes
+main.classes = lambda _=None: {"tasks": ["XYTask", "NoDocTask"], "detectors": []}
+try:
+    t = {x["cls"]: x for x in TestClient(main.app).get("/api/flow/tasks").json()["classes"]}
+    assert t["XYTask"]["brief"] == "does xy" and t["XYTask"]["gets"] == [{"name": "PadData", "type": "LKPad"}], t
+    assert t["XYTask"]["registers"][0]["name"] == "Hit" and t["NoDocTask"]["doc"] is False, t
+finally:
+    main.classes = _cl
+print("tasks ok")

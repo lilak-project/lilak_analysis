@@ -17,7 +17,7 @@ from pathlib import Path
 
 LILAK_PATH = Path(os.environ.get("LILAK_PATH") or Path.home() / "Research" / "lilak").expanduser().resolve()
 SAFE = re.compile(r"/?[A-Za-z0-9_][A-Za-z0-9_./+-]*\.mac")
-# Folders besides LILAK a file may run from (lilak_flow's scratch), os.pathsep between them.
+# Folders besides LILAK a file may run from (lilak_flow's workspace, nptool_runner), os.pathsep between them.
 RUN_ROOTS = [Path(x).expanduser().resolve() for x in os.environ.get("LILAK_RUN_ROOTS", "").split(os.pathsep) if x]
 
 

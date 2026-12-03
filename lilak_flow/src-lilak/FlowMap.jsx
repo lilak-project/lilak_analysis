@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import './flowmap.css'
 import { tr } from 'lilak-ui/i18n.jsx'
 import { flowLayout, portRows, classOf, subText, actsOf, actRows, slotOf, statOf, heightOf, fileTip, fileBad, fileOk } from './layout.js'
-import { loadClasses } from './api.js'
 import { bytes } from './FileInfo.jsx'
 import { PORTAL_BASE, linkProject } from 'racklist'
 
@@ -36,7 +35,9 @@ function Acts({ node, act }) {
     doc: () => <a key="doc" className="rl-btn" title={`${cls} doc`} href={`https://lilak-project.github.io/lilak_doxygen/class${cls}.html`} target="_blank" rel="noreferrer">{b('doc', 'doc')}</a>,
     h: () => btn('h', b('header', '.h'), () => act.code?.(cls, 'h')),
     cpp: () => btn('cpp', b('source', '.cpp'), () => act.code?.(cls, 'cpp')),
-    add: () => btn('add', b(tr('av_act_add'), '+'), () => act.adding?.(true)),
+    add: () => btn('add', b(tr('av_act_add'), '+'), () => act.tasks?.()),
+    // A branch: the tasks that read it or make it, from LILAK's metadata, in the list beside.
+    tasks: () => btn('tasks', b(tr('av_act_tasks'), 'tasks'), () => act.tasks?.(node.data.branch_name || node.data.label, node.data.branch_class_name || '')),
     drop: () => btn('drop', sure === 'drop' ? b(tr('av_act_drop_sure'), '?') : b(tr('av_act_drop'), '✕'), () => (sure === 'drop' ? act.drop?.(cls) : setSure('drop')), sure === 'drop' ? ' bad' : ''),
     init: () => btn('init', b(tr('av_act_init'), 'Init'), () => act.init?.()),
     // An output already there: a first press asks (it is kept aside, then written anew).
@@ -61,27 +62,6 @@ function EnvRows({ data, act }) {
         onChange={(e) => act.setEnv?.(v, e.target.value)} />
     </label>
   ))
-}
-
-/** The run card's task search: type, then a class (Enter: the first). Those already added are left out. */
-function TaskPick({ node, have, act }) {
-  const [q, setQ] = useState('')
-  const [all, setAll] = useState(null)
-  useEffect(() => { loadClasses().then((d) => setAll(Array.isArray(d?.tasks) ? d : { error: tr('av_old_server') })).catch((e) => setAll({ error: e.message })) }, [])
-  const list = all?.error ? [] : [...(all?.tasks || []).map((c) => [c, 'task']), ...(all?.detectors || []).map((c) => [c, 'detector'])]
-    .filter(([c]) => !have.has(c) && c.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 12)
-  const pick = (c) => { act.add?.(c); act.adding?.(false) }
-  return (
-    <div className="av-pick" style={{ left: node.position.x, top: node.position.y + node.h + 4, width: Math.max(node.w, 220) }}
-      onClick={(e) => e.stopPropagation()}>
-      <input autoFocus value={q} placeholder={tr('av_task_search')} onChange={(e) => setQ(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Escape') act.adding?.(false); if (e.key === 'Enter' && list[0]) pick(list[0][0]) }} />
-      {!all && <div className="av-pick-say">{tr('av_loading')}</div>}
-      {all?.error && <div className="av-pick-say bad">{all.error}</div>}
-      {list.map(([c, k]) => <button key={c} type="button" onClick={() => pick(c)}>{c}<i>{k}</i></button>)}
-      {all && !all.error && !list.length && <div className="av-pick-say">{tr('av_task_none')}</div>}
-    </div>
-  )
 }
 
 /** The run card's state row: its last Init or Run (RunLog's), how far it got, and whether the
@@ -152,10 +132,9 @@ export default function FlowMap({ model, onPick, act = {}, scoped = false, picke
   // Back in sight (the editor had spread over it): the card picked before is picked again.
   const [focus, setFocus] = useState(picked)
   const { nodes, edges, width, height } = useMemo(() => flowLayout(model, room, focus), [model, room, focus])
-  const [adding, setAdding] = useState(false)
   // Another model: the picked card stays picked while it is still on the board (a quiet re-read after a run).
-  useEffect(() => { setFocus((f) => (f && flowLayout(model, room, null).nodes.some((n) => n.id === f) ? f : null)); setAdding(false) }, [model])   // eslint-disable-line react-hooks/exhaustive-deps
-  const acts = { ...act, adding: setAdding }
+  useEffect(() => { setFocus((f) => (f && flowLayout(model, room, null).nodes.some((n) => n.id === f) ? f : null)) }, [model])   // eslint-disable-line react-hooks/exhaustive-deps
+  const acts = act
   const pickRef = useRef(onPick)
   // The editor's "show all" lets go of the card here too.
   const was = useRef(scoped)
@@ -176,14 +155,12 @@ export default function FlowMap({ model, onPick, act = {}, scoped = false, picke
   const cls = (e) => `${e.chain ? 'chain' : e.animated ? 'moving' : e.dashed ? 'dashed' : ''}${hit(e) ? ' on' : ''}`
   return (
     <div className="av-tbl" ref={box}>
-      <div className={`av-tbl-in${focus ? ' focused' : ''}`} style={{ width, height }} onClick={() => { setFocus(null); setAdding(false) }}>
-        {nodes.map((n) => <Card key={n.id} node={n} on={lit.has(n.id)} act={acts} pick={(id) => { setFocus(focus === id ? null : id); setAdding(false) }} />)}
+      <div className={`av-tbl-in${focus ? ' focused' : ''}`} style={{ width, height }} onClick={() => setFocus(null)}>
+        {nodes.map((n) => <Card key={n.id} node={n} on={lit.has(n.id)} act={acts} pick={(id) => setFocus(focus === id ? null : id)} />)}
         <svg className="av-lines" width={width} height={height}>
           {/* the lit lines last, so they lie on top */}
           {[...edges.filter((e) => !hit(e)), ...edges.filter(hit)].map((e) => <path key={e.id} d={e.d} className={cls(e)} style={hit(e) ? { stroke: colour(e) } : undefined} />)}
         </svg>
-        {adding && byId.run && <TaskPick node={{ ...byId.run, h: heightOf(byId.run.data.role, byId.run.data) }} act={acts}
-          have={new Set(nodes.filter((n) => n.data.kind === 'class').map((n) => n.data.class_name || n.data.label))} />}
       </div>
     </div>
   )

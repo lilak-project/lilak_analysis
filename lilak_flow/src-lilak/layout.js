@@ -110,7 +110,7 @@ const rowsOf = (role, n) => 1 + slotOf(role, n) + portRows(role, n).length + (ro
  *  only it does — the run adds a task, a task (or detector) leaves, the parameters' Init, an include opens. */
 export const actsOf = (role, n) => [
   ...(classOf(role, n) ? ['doc', 'h', 'cpp'] : []),
-  ...({ run: ['add', 'init', 'exec'], task: ['drop'], detector: ['drop'], include: ['open'] }[role] || []),
+  ...({ run: ['add', 'init', 'exec'], task: ['drop'], detector: ['drop'], include: ['open'], inbranch: ['tasks'], outbranch: ['tasks'] }[role] || []),
   ...(role === 'outputfile' && n.files?.output?.exists ? ['view'] : []),   // the file made: open it in data viewer
 ]
 /** The picked card's button rows: the run's own (+ task, Init) get a second row under doc · header · source. */

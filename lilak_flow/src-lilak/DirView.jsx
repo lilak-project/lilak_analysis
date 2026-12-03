@@ -23,7 +23,7 @@ const MODE = 'lilak_flow.dirs.mode'
 const FAVS = 'lilak_flow.dirs.favs'   // only the favourites shown   // 'tree' (by folder) or 'files' (every file, the last changed first)
 
 export default function DirView({ api }) {
-  // LILAK's own and shared files stay out; another root's are under its name (scratch/…).
+  // LILAK's own and shared files stay out; another root's are under its name (workspace/…, nptool_runner/…).
   const files = useMemo(() => (api.doc?.flows || []).filter((f) => !HIDDEN.has(f.project))
     .map((f) => (rootOf(f) === 'lilak' ? f : { ...f, path: `${rootOf(f)}/${f.path}` })), [api.doc?.flows])
   const q = String(api.query || '').trim().toLowerCase()

@@ -100,6 +100,9 @@ export default function FlowView({ flow, api }) {
   const act = {
     code: (cls, kind) => api?.openEdit?.({ id: `code:${cls}.${kind}`, kind: 'code', who: `${cls}.${kind}`, label: `${cls}.${kind === 'h' ? 'h' : 'cpp'}` }),
     add: (cls) => editRows((rows) => addTask(rows, cls)),
+    // The task list beside the board: all of them (the Run card's +), or a branch's readers and makers first.
+    tasks: (branch = '', type = '') => api?.openEdit?.({ id: `tasks:${id}:${branch}`, kind: 'tasks', who: `${id}|${branch}|${type}`,
+      label: branch ? `tasks · ${branch}` : `tasks · ${flow.path.split('/').pop()}` }),
     drop: (cls) => editRows((rows) => dropTask(rows, cls)),
     init: () => api?.openEdit?.({ id: `init:${id}`, kind: 'init', who: id, label: `Init · ${flow.path.split('/').pop()}` }),
     include: async (value) => {

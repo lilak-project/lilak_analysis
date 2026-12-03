@@ -9,7 +9,7 @@ function Form({ title, preset, withTemplate, onDone }) {
   // The experiments' projects; LILAK's own and its shared ones (common, examples) are not offered
   // (one a file being copied came from stays, so its copy can go beside it).
   const places = new Map(knownPlaces())
-  const projects = [...places.keys()].filter((p) => !HIDDEN.has(p) || p === preset?.project).sort((a, b) => (b === 'scratch') - (a === 'scratch') || a.localeCompare(b))
+  const projects = [...places.keys()].filter((p) => !HIDDEN.has(p) || p === preset?.project).sort((a, b) => (b === 'workspace') - (a === 'workspace') || a.localeCompare(b))
   const [project, setProject] = useState(preset?.project || projects[0] || '')
   const [folder, setFolder] = useState(preset?.folder || 'macros')
   const [name, setName] = useState(preset?.name || '')
@@ -18,7 +18,7 @@ function Form({ title, preset, withTemplate, onDone }) {
   const done = (v) => (e) => { e?.preventDefault(); onDone(v) }
   return (
     <div className="av-veil" onMouseDown={(e) => e.target === e.currentTarget && onDone(null)}>
-      <form className="av-dialog" onSubmit={done(ok ? { root: project === 'scratch' ? 'scratch' : 'lilak', project, folder: folder.trim(), name: name.trim(), template: withTemplate && template } : null)}>
+      <form className="av-dialog" onSubmit={done(ok ? { root: project === 'workspace' ? 'workspace' : 'lilak', project, folder: folder.trim(), name: name.trim(), template: withTemplate && template } : null)}>
         <div className="av-row av-head"><span className="av-title">{title}</span></div>
         <label className="av-drow"><span>{tr('av_f_project')}</span>
           <span className="av-chips">{projects.map((p) => (
