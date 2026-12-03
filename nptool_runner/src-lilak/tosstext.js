@@ -33,6 +33,9 @@ export function tossText(text, { output, run, label, project }) {
     if (/^LKRun\/RunID\b/.test(t)) { out.push(`LKRun/RunID  ${run}  # nptool run`); continue }
     if (/^#\s*LKRun\/RunID\b/.test(t)) continue
     if (/^LKRun\/Tag\b/.test(t)) { out.push('LKRun/Tag  drift  # tag'); continue }
+    // The folder toss.js makes beside the file (servers' templates differ: data_reco on one, data on another).
+    if (/^LKRun\/OutputPath\b/.test(t)) { out.push('LKRun/OutputPath  data_reco  # beside this file, made with it'); continue }
+    if (/^#\s*LKRun\/OutputPath\b/.test(t)) continue
     if (/^ATNPFlatDriftElectronTask\/TreeName\b/.test(t)) out.push(`ATNPFlatDriftElectronTask/InputFileName  ${output}`)
     out.push(ln)
   }

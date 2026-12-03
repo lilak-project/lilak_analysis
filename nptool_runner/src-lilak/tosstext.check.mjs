@@ -15,6 +15,7 @@ lilak/add  ATNPFlatDriftElectronTask
 lilak/add  ATPadResponseTask
 <micoromegas_configs  config_atomx.mac
 LKRun/RunID  2  # run number
+LKRun/OutputPath  data
 LKRun/Tag  digi
 #ATNPFlatDriftElectronTask/InputFileName  old.flat.root
 ATNPFlatDriftElectronTask/InputFileName  data_nptool/x.flat.root
@@ -31,4 +32,6 @@ assert.equal((t.match(/InputFileName/g) || []).length, 1)
 assert.match(t, /^ATNPFlatDriftElectronTask\/RequireMappedPad {2}false/m)
 assert.match(t, /^LKRun\/RunID {2}6/m)
 assert.match(t, /^LKRun\/Tag {2}drift/m)
+assert.match(t, /^LKRun\/OutputPath {2}data_reco\b/m)   // the folder toss.js makes, whatever the template said
+assert.equal((t.match(/OutputPath/g) || []).length, 1)
 console.log('tosstext ok')

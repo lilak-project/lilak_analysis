@@ -449,3 +449,14 @@ assert "PORTAL_SERVICE_KEY" not in e and e.get("FLOW_PLAIN") == "plain"
 assert not any(main.SECRET_RX.search(k) for k in main.run_env({"GITHUB_TOKEN": "a", "DB_PASSWORD": "b", "ELOG_SECRET_KEY": "c", "PATH": "/bin"}))
 assert main.env_value("PORTAL_SERVICE_KEY") == "" and main.env_value("FLOW_PLAIN") == "plain"
 print("secrets ok")
+
+# The board's e{…} names come from the file's includes too (atomx_digi.mac < atomx_common.mac's e{RUN:-14}).
+main.parse_all = lambda text: [{**r, "name": r["name"].lstrip("<"), "unit": "<" if r["name"].startswith("<") else ""} for r in real_parse(text)]
+d = Path(tempfile.mkdtemp())
+(d / "common_x.mac").write_text("common_run  e{RUN:-14}\nLKRun/RunID  {common_run}\n")
+(d / "top_x.mac").write_text("<common  common_x.mac\nLKRun/Tag  e{TAG}\n")
+names = sorted({n for _, rows in main.with_includes(d / "top_x.mac") for r in rows if r.get("kind") == "parameter"
+                for n in main.ENV_RX.findall(str(r.get("value") or ""))})
+main.parse_all = real_parse
+assert names == ["RUN", "TAG"], names
+print("include env ok")

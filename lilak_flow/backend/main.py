@@ -652,23 +652,29 @@ _graphs: dict = {}
 GRAPHS_KEPT = 64
 
 
-def graph_key(p: Path) -> tuple:
-    seen, todo, key = set(), [p], []
+def with_includes(p: Path) -> list:
+    """The file and every file it includes, read here (find_include), each once: [(path, rows)]."""
+    seen, todo, out = set(), [p], []
     while todo:
         f = todo.pop()
         if f in seen or not f.is_file():
             continue
         seen.add(f)
-        key.append((str(f), f.stat().st_mtime_ns))
         try:
             rows = parse_all(f.read_text(encoding="utf-8", errors="replace"))
         except Exception:
-            continue
+            rows = []
+        out.append((f, rows))
         for r in rows:
             if r.get("kind") == "parameter" and ("<" in str(r.get("unit") or "") or (r.get("flags") or {}).get("include")):
                 got = find_include(f.parent, r.get("value"))
                 if got.get("path"):
                     todo.append(Path(got["path"]))
+    return out
+
+
+def graph_key(p: Path) -> tuple:
+    key = [(str(f), f.stat().st_mtime_ns) for f, _ in with_includes(p)]
     lib = LILAK_PATH / "build" / ("libLILAK.dylib" if sys.platform == "darwin" else "libLILAK.so")
     key.append(("lib", lib.stat().st_mtime_ns if lib.exists() else 0))
     return tuple(sorted(key))
@@ -737,8 +743,10 @@ def _draw(p: Path) -> dict:
                 gs = {r.get("group") for r in parse_all(tpl.read_text(encoding="utf-8", errors="replace"))
                       if r.get("kind") == "parameter" and r.get("group")}
                 out["helpers"][cls] = sorted(g for g in gs if g != cls and g not in RUN_GROUPS)
-    # The e{…} this file names, with this server's value (an Init here sees that one).
-    names = sorted({n for r in out.get("rows") or [] for n in ENV_RX.findall(str(r.get("value") or ""))})
+    # The e{…} this file and its includes name, with this server's value (an Init here sees that one).
+    # Its includes' too (atomx_common.mac's e{RUN:-14}): the run reads them as its own.
+    names = sorted({n for _, rows in with_includes(p) for r in rows if r.get("kind") == "parameter"
+                    for n in ENV_RX.findall(str(r.get("value") or ""))})
     out["env"] = {n: env_value(n) for n in names}
     return out
 
