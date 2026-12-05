@@ -1,0 +1,33 @@
+{
+  "kind": "monitor",
+  "mode": "managed",
+  "start": {
+    "cmd": "sh /app/lilak_analysis/data_viewer/portal-serve.sh {port}",
+    "cwd": "/app/lilak_analysis/data_viewer",
+    "env": {}
+  },
+  "health": "/",
+  "entry": "/",
+  "url": null,
+  "token": null,
+  "identity": {
+    "accepts_portal_token": true,
+    "link_by": "email"
+  },
+  "capabilities": {
+    "multi_project": true,
+    "import_export": false
+  },
+  "icon": "chart-line",
+  "color": "#7c3aed",
+  "label": "data viewer",
+  "labels": {
+    "ko": "data viewer"
+  },
+  "open": "panel",
+  "entry_project": "data_viewer",
+  "autostart": [
+    "data_viewer"
+  ],
+  "look": "neon"
+}

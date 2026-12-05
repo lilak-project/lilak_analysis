@@ -1,0 +1,69 @@
+/* The event viewer (NEON): the icon rail on the left, the dock beside it. dockview takes
+   NEON's tokens, so it follows bright and dark with the rest. */
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--neon-bg); color: var(--neon-text); }
+
+.ev-body { display: flex; height: 100%; min-height: 0; }
+.ev-rail { flex: none; width: 76px; display: flex; flex-direction: column; gap: 4px; padding: 6px 4px;
+  border-right: 1px solid var(--neon-line); background: var(--neon-panel); overflow-y: auto; }
+.ev-icon { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px;
+  border: 1px solid transparent; background: none; color: var(--neon-text); cursor: grab;
+  font: inherit; font-size: var(--neon-fs-small); text-align: center; line-height: 1.2; }
+.ev-icon:hover { border-color: var(--neon-accent); color: var(--neon-accent); }
+.ev-icon:active { cursor: grabbing; }
+.ev-icon.later { color: var(--neon-faint); }
+.ev-icon.later:hover { border-color: var(--neon-line); color: var(--neon-dim); }
+.ev-reset { margin-top: auto; cursor: pointer; color: var(--neon-dim); }
+
+.ev-dock { flex: 1; min-width: 0; position: relative; }
+.ev-dv { position: absolute; inset: 0; }
+.ev-dv.dockview-theme-abyss {
+  --dv-group-view-background-color: var(--neon-panel);
+  --dv-tabs-and-actions-container-background-color: var(--neon-raise);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--neon-panel);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--neon-raise);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--neon-panel);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--neon-raise);
+  --dv-activegroup-visiblepanel-tab-color: var(--neon-accent);
+  --dv-activegroup-hiddenpanel-tab-color: var(--neon-dim);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--neon-text);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--neon-dim);
+  --dv-separator-border: var(--neon-line);
+  --dv-paneview-header-border-color: var(--neon-line);
+  --dv-sash-color: transparent;
+  --dv-active-sash-color: var(--neon-accent);
+  --dv-drag-over-background-color: color-mix(in srgb, var(--neon-accent) 18%, transparent);
+  --dv-drag-over-border-color: var(--neon-accent);
+  --dv-tab-divider-color: var(--neon-line);
+  --dv-icon-hover-background-color: var(--neon-raise);
+  --dv-tabs-and-actions-container-font-size: var(--neon-fs-small);
+  --dv-tabs-and-actions-container-height: 28px;
+  font-family: var(--neon-font);
+}
+
+.ev-fill { position: relative; width: 100%; height: 100%; min-height: 0; overflow: hidden; }
+.ev-canvas { display: block; cursor: crosshair; }
+.ev-tip { position: absolute; left: 50px; top: 12px; padding: 2px 6px; pointer-events: none;
+  background: var(--neon-raise); border: 1px solid var(--neon-line); font-family: var(--neon-mono); font-size: var(--neon-fs-small); }
+.ev-scale { position: absolute; right: 14px; top: 12px; display: flex; align-items: center; gap: 4px;
+  font-family: var(--neon-mono); font-size: 11px; color: var(--neon-dim); pointer-events: none; }
+.ev-scale-bar { width: 90px; height: 8px; background: linear-gradient(90deg, rgb(68,1,84), rgb(59,82,139), rgb(33,145,140), rgb(94,201,98), rgb(253,231,37)); }
+.ev-scale-l { margin-left: 4px; }
+.ev-empty { padding: 16px; color: var(--neon-dim); }
+.ev-empty.bad, .ev-bad { color: var(--neon-alarm); }
+.ev-chan { display: flex; flex-direction: column; height: 100%; }
+.ev-chan-head { flex: none; padding: 4px 8px; font-family: var(--neon-mono); font-size: var(--neon-fs-small); color: var(--neon-dim); }
+.ev-chan .ev-fill { flex: 1; }
+.ev-chan .u-legend { font-size: var(--neon-fs-small); color: var(--neon-text); }
+
+.ev-file { font-family: var(--neon-mono); color: var(--neon-dim); max-width: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-goto { display: inline-flex; align-items: center; gap: 4px; }
+.ev-num { width: 7ch; text-align: right; font-family: var(--neon-mono); }
+.ev-skip { width: 5ch; }
+.ev-of { font-family: var(--neon-mono); color: var(--neon-dim); min-width: 7ch; }
+.ev-sep { width: 1px; align-self: stretch; background: var(--neon-line); margin: 0 4px; }
+
+.dv-modes { display: inline-flex; gap: 2px; margin-left: 8px; }
+.ev-nofile { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  background: color-mix(in srgb, var(--neon-bg, #fff) 85%, transparent); color: var(--neon-dim); text-align: center; padding: 24px; }
+.ev-nofile b { color: var(--neon-alarm); font-size: 1.1em; }
