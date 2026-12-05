@@ -24,7 +24,7 @@
   "autostart": [
     "flows"
   ],
-  "icon": "flow",
+  "icon": "finn-the-human",
   "color": "#003180",
   "open": "panel"
 }
