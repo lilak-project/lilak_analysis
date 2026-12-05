@@ -97,6 +97,9 @@ export default function FlowView({ flow, api }) {
     return () => window.removeEventListener('lilak_flow:apply', on)
   }, [id])
   const env = useEnv(id)
+  // Run waits while the last Init here failed (as while the input or the output's folder is missing).
+  const initBad = ran?.mode === 'init' && !!ran.st?.done && !ran.st.ok
+  const block = runBlock(got?.model?.files) || (initBad ? 'av_block_init' : '')
   const act = {
     code: (cls, kind) => api?.openEdit?.({ id: `code:${cls}.${kind}`, kind: 'code', who: `${cls}.${kind}`, label: `${cls}.${kind === 'h' ? 'h' : 'cpp'}` }),
     add: (cls) => editRows((rows) => addTask(rows, cls)),
@@ -111,7 +114,7 @@ export default function FlowView({ flow, api }) {
     },
     // The top bar's Run (RunLog) does it, so its state and its logbook link stay in one place.
     stale: useStale(id),
-    block: runBlock(got?.model?.files),
+    block,
     exists: !!got?.model?.files?.output?.exists,
     // Run asked before it writes over the output: the editor shows that output beside, what it was made with against now.
     showOut: () => {
@@ -129,7 +132,7 @@ export default function FlowView({ flow, api }) {
     <div className="av-view">
       <div className="av-bar">
         <span className="av-path" title={flow.path}>{flow.path}</span>
-        {flow.flow && <RunLog id={id} path={flow.path} block={runBlock(got?.model?.files)} exists={!!got?.model?.files?.output?.exists} onAsk={() => act.showOut()} pars={got?.model?.init || []} out={got?.model?.files?.output?.path} onState={onRun}
+        {flow.flow && <RunLog id={id} path={flow.path} block={block} exists={!!got?.model?.files?.output?.exists} onAsk={() => act.showOut()} pars={got?.model?.init || []} out={got?.model?.files?.output?.path} onState={onRun}
           openInit={act.init}
           openRec={(r, label) => api?.openEdit?.({ id: `rec:${r.svc}:${r.id}`, kind: 'rec', who: `${r.svc}/${r.proj}/${r.id}`, label })}
           openLog={(log) => api?.openEdit?.({ id: `log:${log.id}`, kind: 'log', who: log.id, label: `logbook · ${log.title || ''}` })} />}

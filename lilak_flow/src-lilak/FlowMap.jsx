@@ -3,10 +3,11 @@ import './flowmap.css'
 import { tr } from 'lilak-ui/i18n.jsx'
 import { flowLayout, portRows, classOf, subText, actsOf, actRows, slotOf, statOf, heightOf, fileTip, fileBad, fileOk } from './layout.js'
 import { bytes } from './FileInfo.jsx'
-import { PORTAL_BASE, linkProject } from 'racklist'
+import { linkProject, openInService } from 'racklist'
 
-/** The portal's data viewer on this file (its linked project, or its default one). */
-export const viewerHref = (path) => `${PORTAL_BASE.replace(/\/pp\/.*$/, "")}/pp/data_viewer/${linkProject('data_viewer') || 'data_viewer'}/?file=${encodeURIComponent(path)}`
+/** The portal's data viewer on this file, on this screen (the portal switches to it; its linked
+ *  project, or its default one): a run with a detector in its Event mode (pads, channels), else ROOT. */
+const toViewer = (path, detector) => openInService('data_viewer', linkProject('data_viewer') || 'data_viewer', `${detector ? 'event' : 'root'}:${path}`)
 
 const KIND = {
   task: '#b91c1c', detector: '#0d9488', inbranch: '#15803d', outbranch: '#b45309', parambox: '#2563eb',
@@ -43,7 +44,7 @@ function Acts({ node, act }) {
     // An output already there: a first press asks (it is kept aside, then written anew).
     exec: () => btn('exec', sure === 'run' ? b(tr('av_over_sure'), '?') : b('Run', 'Run'), () => (act.exists && sure !== 'run' ? (setSure('run'), act.showOut?.()) : (setSure(false), act.exec?.('run'))),
       sure === 'run' ? ' bad' : ' av-go', !!act.stale || !!act.block, act.block ? tr(act.block) : act.stale ? tr('av_run_stale') : act.exists ? tr('av_over_hint') : undefined),
-    view: () => <a key="view" className="rl-btn" title={tr('av_dv_hint')} href={viewerHref(node.data.files.output.path)} target="_blank" rel="noreferrer">{b('data viewer', 'view')}</a>,
+    view: () => btn('view', b('data viewer', 'view'), () => toViewer(node.data.files.output.path, act.detector), '', false, tr(act.detector ? 'av_dv_hint_ev' : 'av_dv_hint')),
     open: () => btn('open', b(tr('av_act_open'), tr('av_act_open')), () => act.include?.(node.data.value)),
   }
   return actRows(role, node.data).map((row, i) => (
@@ -134,7 +135,7 @@ export default function FlowMap({ model, onPick, act = {}, scoped = false, picke
   const { nodes, edges, width, height } = useMemo(() => flowLayout(model, room, focus), [model, room, focus])
   // Another model: the picked card stays picked while it is still on the board (a quiet re-read after a run).
   useEffect(() => { setFocus((f) => (f && flowLayout(model, room, null).nodes.some((n) => n.id === f) ? f : null)) }, [model])   // eslint-disable-line react-hooks/exhaustive-deps
-  const acts = act
+  const acts = { ...act, detector: nodes.some((n) => n.data.role === 'detector') }   // data viewer opens in its Event mode
   const pickRef = useRef(onPick)
   // The editor's "show all" lets go of the card here too.
   const was = useRef(scoped)
