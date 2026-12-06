@@ -30,7 +30,7 @@ import threading
 import time
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Body, Depends, FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from lilak_portal_auth import manager
 
@@ -52,6 +52,29 @@ mount_browse(app, DOC, why=WHY)
 # The NEON FileDialog's server (lilak_daq.files): the folders as set and approved by the portal,
 # each person's Recent and Favorites under DATA/files.
 app.include_router(make_router(roots=lambda: [str(r) for r in approved_roots(DOC, WHY)], store=DATA / "files"))
+
+
+# Viewer templates: an Event mode arrangement kept under a name (atomx, …), so another service can open a
+# file in its detector's pictures (lilak flow: `#open=event@atomx:<file>`). Shared by everyone here.
+TPL_NAME = re.compile(r"[a-z0-9_-]{1,40}")
+
+
+@app.get("/api/templates")
+def get_templates(_: dict = Depends(manager)) -> dict:
+    return (DOC.read().get("settings") or {}).get("templates") or {}
+
+
+@app.put("/api/templates/{name}")
+def put_template(name: str, body: dict = Body(...), me: dict = Depends(manager)) -> dict:
+    layout = body.get("layout")
+    if not TPL_NAME.fullmatch(name) or not isinstance(layout, dict) or len(json.dumps(layout)) > 200_000:
+        raise HTTPException(400, say("템플릿 이름은 소문자·숫자·_-, 배치는 한 개입니다.", "A template is a lowercase name and one layout."))
+    with DOC.lock:
+        cur = DOC.read()
+        settings = dict(cur.get("settings") or {})
+        settings["templates"] = {**(settings.get("templates") or {}), name: layout}
+        DOC.write({**cur, "settings": settings}, me.get("email") or me.get("username") or "", replaces=cur)
+    return settings["templates"]
 
 
 def root_file(path: str) -> Path:

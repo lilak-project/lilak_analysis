@@ -7,9 +7,10 @@
 import './strings.js'
 import { tr } from 'lilak-ui/i18n.jsx'
 import 'racklist'            // its words (rk_tags) before this declaration reads them
-import { loadItems, saveItems, newFile } from './api.js'
+import { loadItems, saveItems } from './api.js'
 import { askNewFile } from './NewFile.jsx'
 import ParamEdit from './ParamEdit.jsx'
+import { BOARD_NEXT } from './toss.jsx'
 import { freshGuide } from './Guide.jsx'
 import { useEffect, useState } from 'react'
 import { useTool, toggleTool, toggleLock, useLocked, toggleCompact, useCompact, useLockTries, useScope } from './toolstate.js'
@@ -38,6 +39,12 @@ function Bar({ f, ctx }) {
   // meta/docs); another card (a branch, the others …) has none: no button.
   const guided = !scope || !!scope.file || !!scope.cls || (scope.groups || []).includes('LKRun')
   const named = scope?.cls || tr(`av_g_card_${which}`)
+  // A file the new-file dialog made from another service's ask (toss.jsx) comes back opened here only: its board too.
+  useEffect(() => {
+    if (!ctx?.openTab || !f.flow || sessionStorage.getItem(BOARD_NEXT) !== f.id) return
+    sessionStorage.removeItem(BOARD_NEXT)
+    ctx.openTab({ id: `flow:${f.id}`, kind: 'view', view: 'flow', who: f.id, label: f.name })
+  }, [f.id, f.flow])   // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       {/* First on the left, for every file (coloured, as unlock and full are): off while its board is
@@ -80,10 +87,10 @@ export default {
     clone: false,          // a copy is a new file: the toolbox's clone asks where it goes
     // +new asks where the file goes, makes it, and the kit opens it.
     create: async () => {
-      const where = await askNewFile({ title: tr('av_new_title'), withTemplate: true })
-      if (!where) return null
-      const made = await newFile(where)
-      // Both starts (LKRun's template, a few lines) hold a run: its flow board opens beside its editor.
+      // The dialog makes it (from LKRun's template, a few lines or a favourite; its input set).
+      const made = await askNewFile({ title: tr('av_new_title'), withTemplate: true })
+      if (!made) return null
+      // A file with a run: its flow board opens beside its editor.
       return { id: made.id, label: made.name, tab: { id: `flow:${made.id}`, kind: 'view', view: 'flow', who: made.id, label: made.name } }
     },
     fields: [

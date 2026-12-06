@@ -6,8 +6,10 @@ import { bytes } from './FileInfo.jsx'
 import { linkProject, openInService } from 'racklist'
 
 /** The portal's data viewer on this file, on this screen (the portal switches to it; its linked
- *  project, or its default one): a run with a detector in its Event mode (pads, channels), else ROOT. */
-const toViewer = (path, detector) => openInService('data_viewer', linkProject('data_viewer') || 'data_viewer', `${detector ? 'event' : 'root'}:${path}`)
+ *  project, or its default one): a run with a detector in its Event mode, in that detector's viewer
+ *  template (data viewer's, by the detector's name: atomx), else ROOT. */
+const toViewer = (path, detector) => openInService('data_viewer', linkProject('data_viewer') || 'data_viewer',
+  `${detector ? `event@${detector}` : 'root'}:${path}`)
 
 const KIND = {
   task: '#b91c1c', detector: '#0d9488', inbranch: '#15803d', outbranch: '#b45309', parambox: '#2563eb',
@@ -135,7 +137,9 @@ export default function FlowMap({ model, onPick, act = {}, scoped = false, picke
   const { nodes, edges, width, height } = useMemo(() => flowLayout(model, room, focus), [model, room, focus])
   // Another model: the picked card stays picked while it is still on the board (a quiet re-read after a run).
   useEffect(() => { setFocus((f) => (f && flowLayout(model, room, null).nodes.some((n) => n.id === f) ? f : null)) }, [model])   // eslint-disable-line react-hooks/exhaustive-deps
-  const acts = { ...act, detector: nodes.some((n) => n.data.role === 'detector') }   // data viewer opens in its Event mode
+  // The run's detector (its card's name, AToMX → atomx): data viewer opens in its Event mode, in that template.
+  const det = nodes.find((n) => n.data.role === 'detector')?.data
+  const acts = { ...act, detector: String(det?.class_name || det?.label || '').toLowerCase().replace(/[^a-z0-9_-]/g, '') }
   const pickRef = useRef(onPick)
   // The editor's "show all" lets go of the card here too.
   const was = useRef(scoped)

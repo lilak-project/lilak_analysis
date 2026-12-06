@@ -4,7 +4,7 @@
  * Event (a LILAK output an event at a time: pads, their channels). The file and the mode ride in the
  * address (?f=, ?m=), so a reload or a link comes back to them. Older addresses still open:
  * ?ev=<file> (Event) and ?file=<file> (ROOT). Another service on the portal opens a file here with
- * `#open=<mode>:<file>` (racklist openInService; lilak flow's Output File view).
+ * `#open=<mode>[@<template>]:<file>` (racklist openInService; lilak flow's Output File view).
  */
 import './strings.js'
 import { useEffect, useState } from 'react'
@@ -28,35 +28,36 @@ async function request(url, init) {
 function takeOpen() {
   const m = /^#open=(.*)$/.exec(window.location.hash)
   if (!m) return null
-  const [, mode, path] = /^(root|event):(.+)$/.exec(decodeURIComponent(m[1])) || []
+  const [, mode, tpl = '', path] = /^(root|event)(?:@([a-z0-9_-]+))?:(.+)$/.exec(decodeURIComponent(m[1])) || []
   history.replaceState(null, '', window.location.pathname + window.location.search)
-  return path ? { path, mode } : null
+  return path ? { path, mode, tpl } : null
 }
 
 function fromAddress() {
   const asked = takeOpen()
-  if (asked) { toAddress(asked.path, asked.mode); return asked }
+  if (asked) { toAddress(asked.path, asked.mode, asked.tpl); return asked }
   const q = new URLSearchParams(window.location.search)
-  if (q.get('f')) return { path: q.get('f'), mode: MODES.includes(q.get('m')) ? q.get('m') : 'root' }
+  if (q.get('f')) return { path: q.get('f'), mode: MODES.includes(q.get('m')) ? q.get('m') : 'root', tpl: q.get('t') || '' }
   if (q.get('ev')) return { path: q.get('ev'), mode: 'event' }
   if (q.get('file')) return { path: q.get('file'), mode: 'root' }
   return { path: '', mode: 'root' }
 }
 
-function toAddress(path, mode) {
+function toAddress(path, mode, tpl = '') {
   const q = new URLSearchParams(window.location.search)
-  for (const k of ['ev', 'file']) q.delete(k)
+  for (const k of ['ev', 'file', 't']) q.delete(k)
   q.set('f', path); q.set('m', mode)
+  if (tpl) q.set('t', tpl)
   window.history.replaceState(null, '', `${window.location.pathname}?${q}`)
 }
 
 export default function DataViewer() {
-  const [{ path, mode }, setAt] = useState(fromAddress)
+  const [{ path, mode, tpl = '' }, setAt] = useState(fromAddress)
   const [picking, setPicking] = useState(!path)
-  const go = (p, m) => { toAddress(p, m); setAt({ path: p, mode: m }) }
+  const go = (p, m, t = tpl) => { toAddress(p, m, t); setAt({ path: p, mode: m, tpl: t }) }
   // Opened again from another service while already up: the portal changes only the hash.
   useEffect(() => {
-    const on = () => { const a = takeOpen(); if (a) { go(a.path, a.mode); setPicking(false) } }
+    const on = () => { const a = takeOpen(); if (a) { go(a.path, a.mode, a.tpl); setPicking(false) } }
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
   }, [])   // eslint-disable-line react-hooks/exhaustive-deps
@@ -81,5 +82,5 @@ export default function DataViewer() {
       </Screen>
     )
   }
-  return mode === 'event' ? <EventViewer key={path} path={path} head={head} /> : <RootMode key={path} path={path} head={head} />
+  return mode === 'event' ? <EventViewer key={`${path}|${tpl}`} path={path} tpl={tpl} head={head} /> : <RootMode key={path} path={path} head={head} />
 }

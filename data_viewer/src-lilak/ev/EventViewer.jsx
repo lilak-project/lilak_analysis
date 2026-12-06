@@ -13,6 +13,7 @@ import { Screen, Spacer, Command } from '@neon/index'
 import { tr } from 'lilak-ui/i18n.jsx'
 import { GridFour, Rows, WaveSine, Cube, Cpu, ChartBar } from '@phosphor-icons/react'
 import { useEv, open, go, setLayer, setAccumulate, setValue } from './store.js'
+import { PORTAL_BASE, authHeaders } from 'racklist/portal.js'
 import { PadPlaneXZ, SideYZ, Channel, Later } from './panels.jsx'
 import './ev.css'
 
@@ -46,9 +47,37 @@ function first(api) {
     initialHeight: Math.round(api.height * 0.5) })
 }
 
-export default function EventViewer({ path, head }) {
+// Viewer templates (the server's, shared): an arrangement kept under a name (atomx …). A file opened with one
+// (`?t=atomx`, lilak flow's view on a run with that detector) starts in it; without one, this browser's last.
+const tplAsk = async (name, layout) => {
+  const r = await fetch(`${PORTAL_BASE}/api/templates${name ? `/${name}` : ''}`, layout ? { method: 'PUT',
+    headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ layout }) } : { headers: authHeaders() })
+  const b = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(b.detail || `${r.status}`)
+  return b
+}
+
+export default function EventViewer({ path, head, tpl = '' }) {
   const s = useEv()
   const api = useRef(null)
+  const [tpls, setTpls] = useState(null)
+  const [tplName, setTplName] = useState(tpl)
+  const [tplSay, setTplSay] = useState('')
+  const [ready, setReady] = useState(false)
+  useEffect(() => { tplAsk('').then(setTpls, (e) => { setTpls({}); setTplSay(e.message) }) }, [])
+  const applyTpl = (n) => { const a = api.current, t = tpls?.[n]; if (a && t) { try { a.fromJSON(t) } catch { a.clear(); first(a) } setTplName(n) } }
+  // Asked for a template: once the dock and the list are there, it is laid out (none yet by that name: say so).
+  const asked = useRef(false)
+  useEffect(() => {
+    if (!tpl || asked.current || !ready || !tpls) return
+    asked.current = true
+    if (tpls[tpl]) applyTpl(tpl); else setTplSay(tr('ev_tpl_none', tpl))
+  }, [ready, tpls])   // eslint-disable-line react-hooks/exhaustive-deps
+  const saveTpl = () => {
+    const n = tplName.trim().toLowerCase()
+    if (!n || !api.current) return
+    tplAsk(n, api.current.toJSON()).then((all) => { setTpls(all); setTplSay(tr('ev_tpl_saved', n)) }, (e) => setTplSay(e.message))
+  }
   const [to, setTo] = useState('')
   const [skip, setSkip] = useState(10)
   useEffect(() => { open(path) }, [path])
@@ -72,6 +101,7 @@ export default function EventViewer({ path, head }) {
     e.api.onDidLayoutChange(() => { try { localStorage.setItem(LAYOUT, JSON.stringify(e.api.toJSON())) } catch { /* private mode */ } })
     // An icon dragged from the rail: taken anywhere on the dock.
     e.api.onUnhandledDragOverEvent((d) => { if (d.nativeEvent.dataTransfer?.types.includes(MIME)) d.accept() })
+    setReady(true)
   }
   const onDidDrop = (e) => {
     const k = e.nativeEvent.dataTransfer?.getData(MIME)
@@ -123,6 +153,18 @@ export default function EventViewer({ path, head }) {
               <x.icon size={22} weight="duotone" /><span>{tr(x.label)}</span>
             </button>
           ))}
+          <div className="ev-tpl" title={tr('ev_tpl_hint')}>
+            <span className="ev-tpl-h">{tr('ev_tpl')}</span>
+            {Object.keys(tpls || {}).sort().map((n) => (
+              <button key={n} type="button" className={`ev-tpl-b${n === tplName ? ' on' : ''}`} onClick={() => applyTpl(n)}>{n}</button>
+            ))}
+            <form onSubmit={(e) => { e.preventDefault(); saveTpl() }}>
+              <input className="neon-input ev-tpl-in" value={tplName} placeholder="atomx" aria-label={tr('ev_tpl_name')}
+                onChange={(e) => setTplName(e.target.value.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40))} />
+              <button type="submit" className="ev-tpl-b" disabled={!tplName.trim()}>{tr('ev_tpl_save')}</button>
+            </form>
+            {tplSay ? <span className="ev-tpl-say">{tplSay}</span> : null}
+          </div>
           <button type="button" className="ev-icon ev-reset" title={tr('ev_reset_hint')} onClick={() => { const a = api.current; if (a) { a.clear(); first(a) } }}>
             <span>{tr('ev_reset')}</span>
           </button>

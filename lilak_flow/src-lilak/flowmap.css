@@ -475,3 +475,4 @@ button.av-inc:hover { background: var(--rk-cite-t); color: var(--rk-panel); }
 .av-init-bad { color: var(--dock-danger-text, #b91c1c); }
 /* The file of the editor in sight, in the home list: lit down its left edge in the service's colour. */
 .av-frow.av-here { box-shadow: inset 3px 0 0 var(--rk-brand, var(--rk-cite-t)); background: color-mix(in srgb, var(--rk-brand, var(--rk-cite-t)) 10%, transparent); }
+.av-from { max-height: 140px; }

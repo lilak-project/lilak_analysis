@@ -37,7 +37,6 @@ export default {
   np_open_viewer: 'data viewer',
   np_send: '> LILAK',
   np_send_off: '이 스크립트의 런이 flat 출력으로 제대로 끝나면 켜집니다.',
-  np_send_making: 'lilak flow에 파일을 만드는 중…',
   np_send_hint: '이 flat 출력을 읽는 lilak flow 파일(ATNPFlatDriftElectronTask)을 lilak flow의 nptool_runner/<기록장>/에 만들고 lilak flow로 옮겨 엽니다. 이미 있으면 그 파일을 엽니다.',
   np_viewer_off: 'data viewer는 아직 이 파일을 열 수 없습니다.',
   np_in: '입력',

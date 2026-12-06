@@ -18,8 +18,8 @@
     "multi_project": true,
     "import_export": false
   },
-  "icon": "chart-line",
-  "color": "#7c3aed",
+  "icon": "squares-four",
+  "color": "#1d4ed8",
   "label": "data viewer",
   "labels": {
     "ko": "data viewer"

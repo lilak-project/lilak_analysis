@@ -12,6 +12,7 @@ export default {
   ev_icon_later: (k) => `${k}: 아직 만들지 않았습니다`, ev_later: (k) => `${k}: 다음 단계에 만듭니다.`,
   ev_reset: '처음 배치', ev_reset_hint: '그림 배치를 처음 모양으로',
   ev_nofile: '이 파일에는 볼 이벤트가 없습니다', ev_nofile_hint: '실행이 이벤트를 쓰기 전에 멈췄거나 LILAK 이벤트 파일이 아닙니다. lilak flow에서 다시 Run 하거나 ROOT 모드로 안을 보세요.',
+  ev_tpl: '템플릿', ev_tpl_hint: '이 배치를 이름으로 남겨 둡니다(모두가 같이 씀). lilak flow가 그 검출기 이름(atomx…)으로 엽니다.', ev_tpl_name: '템플릿 이름', ev_tpl_save: '저장', ev_tpl_saved: (n) => `${n} 템플릿에 저장했습니다`, ev_tpl_none: (n) => `${n} 템플릿이 아직 없습니다. 배치를 정하고 이름 ${n}으로 저장하세요.`,
   ev_goto: '번호를 쓰고 Enter', ev_skip: '건너뛸 개수 (PageUp/PageDown)', ev_loading: '읽는 중…',
   ev_status: (n, np, c) => `event ${n} · pad ${np}개${Object.entries(c).length ? ' · ' + Object.entries(c).map(([k, v]) => `${k} ${v}`).join(' · ') : ''}`,
   ev_accumulate: '누적', ev_scale_acc: (v) => `누적 ${v}`,

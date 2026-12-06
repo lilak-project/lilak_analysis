@@ -87,5 +87,17 @@ class RootView(unittest.TestCase):
         self.assertEqual(self.c.get("/api/root", params={"path": str(self.files / "a.root")}).status_code, 401)
 
 
+    def test_templates(self):
+        # Viewer templates: kept by name, a bad name or no layout refused, a person who is no manager kept out.
+        put = lambda n, b, role="manager": self.c.put(f"/api/templates/{n}", json=b, headers=auth(role))
+        r = put("atomx", {"layout": {"grid": {}, "panels": {}}})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIn(put("Bad Name", {"layout": {}}).status_code, (400, 404))
+        self.assertEqual(put("x", {"layout": "no"}).status_code, 400)
+        self.assertEqual(put("y", {"layout": {}}, role="user").status_code, 403)
+        self.assertIn("atomx", self.c.get("/api/templates", headers=auth()).json())
+
+
 if __name__ == "__main__":
     unittest.main()
+

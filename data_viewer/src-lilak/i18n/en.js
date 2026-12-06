@@ -12,6 +12,7 @@ export default {
   ev_icon_later: (k) => `${k}: not made yet`, ev_later: (k) => `${k}: the next step.`,
   ev_reset: 'reset layout', ev_reset_hint: 'The pictures back where they started',
   ev_nofile: 'No events to show in this file', ev_nofile_hint: 'Its run stopped before writing events, or it is not a LILAK event file. Run it again in lilak flow, or look inside in ROOT mode.',
+  ev_tpl: 'Template', ev_tpl_hint: 'Keep this arrangement under a name (shared). lilak flow opens with its detector name (atomx …).', ev_tpl_name: 'Template name', ev_tpl_save: 'Save', ev_tpl_saved: (n) => `Saved as ${n}`, ev_tpl_none: (n) => `No ${n} template yet: arrange the pictures and save them as ${n}.`,
   ev_goto: 'A number, then Enter', ev_skip: 'How many to skip (PageUp/PageDown)', ev_loading: 'Reading…',
   ev_status: (n, np, c) => `event ${n} · ${np} pads${Object.entries(c).length ? ' · ' + Object.entries(c).map(([k, v]) => `${k} ${v}`).join(' · ') : ''}`,
   ev_accumulate: 'accumulate', ev_scale_acc: (v) => `summed ${v}`,

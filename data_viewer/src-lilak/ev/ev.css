@@ -67,3 +67,11 @@ body { background: var(--neon-bg); color: var(--neon-text); }
 .ev-nofile { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
   background: color-mix(in srgb, var(--neon-bg, #fff) 85%, transparent); color: var(--neon-dim); text-align: center; padding: 24px; }
 .ev-nofile b { color: var(--neon-alarm); font-size: 1.1em; }
+.ev-tpl { display: flex; flex-direction: column; gap: 3px; margin-top: auto; padding: 6px 4px; border-top: 1px solid var(--neon-line); font-size: 12px; }
+.ev-tpl-h { color: var(--neon-dim); }
+.ev-tpl-b { font: inherit; padding: 2px 4px; border: 1px solid var(--neon-line); background: transparent; color: inherit; cursor: pointer; }
+.ev-tpl-b.on { border-color: var(--neon-accent, #0aa); color: var(--neon-accent, #0aa); }
+.ev-tpl form { display: flex; gap: 2px; }
+.ev-tpl-in { width: 100%; min-width: 0; font-size: 12px; padding: 2px 4px; }
+.ev-tpl-say { color: var(--neon-dim); overflow-wrap: anywhere; }
+.ev-tpl + .ev-reset { margin-top: 0; }

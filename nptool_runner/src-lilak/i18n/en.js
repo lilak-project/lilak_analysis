@@ -37,7 +37,6 @@ export default {
   np_open_viewer: 'data viewer',
   np_send: '> LILAK',
   np_send_off: 'On once a run of this script ends well with a flat output.',
-  np_send_making: 'Making the file in lilak flow…',
   np_send_hint: 'Makes a lilak flow file (ATNPFlatDriftElectronTask) reading this flat output, in lilak flow’s nptool_runner/<record>/, and moves to lilak flow to open it. Opens the one made before if there is one.',
   np_viewer_off: 'data viewer cannot open this file yet.',
   np_in: 'Input',

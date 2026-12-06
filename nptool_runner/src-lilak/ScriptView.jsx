@@ -8,7 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { tr } from 'lilak-ui/i18n.jsx'
 import { press } from 'racklist'
 import { edCtx } from './edctx.js'
-import { sendToLilak, goFlow } from './toss.js'
+import { sendToLilak } from './toss.js'
 import { loadInput, saveInput, startRun, runState, stopRun, listExecs, listRuns } from './api.js'
 
 /** Per script: the mode picked, the run followed (rid, its state) and the last refusal. The bar's
@@ -53,14 +53,9 @@ const modeOf = (s, mode) => {
 /** data viewer cannot open these files yet: the button stays, off, saying so. */
 /** Send to LILAK: a flat output becomes a lilak flow file that reads it, opened there (toss.js). */
 export function SendLilak({ r, always = false }) {
-  const [say, setSay] = useState('')
   const ok = /\.flat\.root$/.test(r?.output_path || '')
   if (!ok && !always) return null
-  const go = () => { setSay(tr('np_send_making')); sendToLilak(r, goFlow).then(() => setSay(''), (e) => setSay(e.message)) }
-  return (<>
-    <button type="button" className="rl-btn np-send" disabled={!ok} title={tr(ok ? 'np_send_hint' : 'np_send_off')} {...press(go)}>{tr('np_send')}</button>
-    {say ? <span className="rl-hint">{say}</span> : null}
-  </>)
+  return <button type="button" className="rl-btn np-send" disabled={!ok} title={tr(ok ? 'np_send_hint' : 'np_send_off')} {...press(() => sendToLilak(r))}>{tr('np_send')}</button>
 }
 export const ViewerOff = () => <button type="button" className="rl-btn" disabled title={tr('np_viewer_off')}>{tr('np_open_viewer')}</button>
 export const fmtSize = (n) => (n == null ? '' : n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.ceil(n / 1e3)} kB`)
@@ -132,7 +127,7 @@ export function RunBar({ s }) {
       ) : (
         <button type="button" className="rl-btn np-go" disabled={!m.runnable} title={tr('np_run_hint')} {...press(go)}>{tr('np_run')}</button>
       )}
-      {/* The run followed here, ended well with a flat output: on to lilak flow (toss.js). */}
+      {/* The run followed here, ended well with a flat output: on to lilak flow (toss.js), which asks what the file starts from. */}
       <SendLilak always r={st?.done && st.ok && st.output ? { project: s.project, run: st.run, label: st.label,
         output_path: `${s.path.replace(/\/[^/]+$/, '')}/${st.output}` } : null} />
     </span>

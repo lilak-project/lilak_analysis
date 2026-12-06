@@ -14,6 +14,10 @@ import Guide from './Guide.jsx'
 import { tr } from 'lilak-ui/i18n.jsx'
 import { newFile, logbookProject } from './api.js'
 import { askNewFile } from './NewFile.jsx'
+import { takeToss, askToss } from './toss.jsx'
+
+// A run sent from nptool runner ("> LILAK"): taken from the address before the rack reads it, asked once the page is up.
+const toss = takeToss()
 
 const fileOf = (tab, api) => (api.doc?.flows || []).find((r) => r.id === tab.who)
 const views = {
@@ -77,3 +81,4 @@ const tabs = [
 ]
 
 createRoot(document.getElementById('root')).render(<RackService def={def} slots={{ views, editors, pick, tabs }} />)
+if (toss) askToss(toss)
