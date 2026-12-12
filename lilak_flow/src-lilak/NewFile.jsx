@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { tr } from 'lilak-ui/i18n.jsx'
 import { load, save } from 'racklist'
-import { knownPlaces, HIDDEN, loadItems, loadFile, saveFile, newFile, fixOutDir, findInclude } from './api.js'
-import { tossText, tossPlace, kindOf, withInput, TEMPLATE } from './tosstext.js'
+import { knownPlaces, HIDDEN, loadItems, loadFile, saveFile, newFile, fixOutDir } from './api.js'
+import { tossText, tossPlace, kindOf, withInput, searchOf, TEMPLATE } from './tosstext.js'
 
 // Roots that are a project of their own (the rest of a project is under lilak's tree).
 const OWN_ROOT = new Set(['workspace', 'nptool_runner'])
@@ -34,11 +34,12 @@ function Form({ title, preset, withTemplate, toss, onDone }) {
   const [name, setName] = useState(place?.name || preset?.name || '')
   // From: 'template' (LKRun's), 'blank' (a few lines) or a favourite's id.
   const [from, setFrom] = useState(() => (toss ? load(LAST(kind), '') || TEMPLATE : 'template'))
-  const [input, setInput] = useState(toss ? 'file' : 'none')   // none · file · search (LILAK first)
+  // none · file · search (a run from nptool runner: LKRun/SearchRun finds its output; +new: not yet)
+  const [input, setInput] = useState(toss ? (searchOf(toss.output_path) ? 'search' : 'file') : 'none')
   const [path, setPath] = useState(toss?.output_path || '')
   const [say, setSay] = useState('')
   const froms = [...(favs || []), ...(from.includes(':') && !(favs || []).includes(from) ? [from] : [])]
-  const ok = project && folder.trim() && name.trim() && (input !== 'file' || path.trim())
+  const ok = project && folder.trim() && name.trim() && (input === 'none' || (input === 'search' ? !!searchOf(path.trim()) : path.trim()))
   const submit = async (e) => {
     e?.preventDefault()
     if (!ok) return
@@ -46,7 +47,7 @@ function Form({ title, preset, withTemplate, toss, onDone }) {
     if (!withTemplate) { onDone(where); return }      // a copy, a merge: the caller says what goes in
     setSay(tr('av_toss_making'))
     try {
-      const id = await make({ ...where, from, input: input === 'file' ? path.trim() : '', toss })
+      const id = await make({ ...where, from, input: input === 'none' ? '' : path.trim(), search: input === 'search', toss })
       if (from.includes(':')) save(LAST(kind), from)
       onDone({ ...where, id })
     } catch (err) { setSay(err.message) }
@@ -93,10 +94,11 @@ function Form({ title, preset, withTemplate, toss, onDone }) {
               <span className="av-chips">
                 <button type="button" className={`rl-btn${input === 'none' ? ' on' : ''}`} onClick={() => setInput('none')}>{tr('av_new_noinput')}</button>
                 <button type="button" className={`rl-btn${input === 'file' ? ' on' : ''}`} onClick={() => setInput('file')}>{toss ? 'InputFileName' : 'InputFile'}</button>
-                {/* ponytail: ATNPFlatDriftElectronTask reads only InputFileName; search waits for LILAK's task to take one. */}
-                <button type="button" className="rl-btn" disabled title={tr('av_toss_search_off')}>{tr('av_toss_search')}</button>
+                {/* ponytail: search only for a run from nptool runner (Name, RunID, tag from its output's name); +new's waits. */}
+                <button type="button" className={`rl-btn${input === 'search' ? ' on' : ''}`} disabled={!toss} title={toss ? '' : tr('av_toss_search_off')} onClick={() => setInput('search')}>{tr('av_toss_search')}</button>
               </span>
-              {input === 'file' ? <input className="rl-in rl-mono" value={path} placeholder="/path/to/file.root" onChange={(e) => setPath(e.target.value)} /> : null}
+              {input !== 'none' ? <input className="rl-in rl-mono" value={path} placeholder="/path/to/file.root" onChange={(e) => setPath(e.target.value)} /> : null}
+              {input === 'search' ? <span className="av-sub">{(() => { const s = searchOf(path.trim()); return s ? `LKRun/Name ${s.name} · RunID ${s.run} · SearchRun ${s.tag} · InputPath ${s.path}` : tr('av_toss_search_bad') })()}</span> : null}
             </span>
           </label>
         </>)}
@@ -111,22 +113,14 @@ function Form({ title, preset, withTemplate, toss, onDone }) {
 }
 
 /** Make the file the dialog asked for; its id. A favourite is copied (a run from nptool runner through
- *  tossText: its flat output in, the other tasks out); an input is then set in it (LKRun/InputFile). */
-async function make({ root, project, folder, name, from, input, toss }) {
+ *  tossText: its output found by SearchRun, or as the task's InputFileName); an input is then set in it (LKRun/InputFile). */
+async function make({ root, project, folder, name, from, input, search, toss }) {
   const where = { root, project, folder, name }
   let made
   if (from.includes(':')) {
     const t = await loadFile(from)
     if (t?.text == null) throw new Error(t?.detail || tr('av_toss_notpl', from))
-    // A run from nptool runner: the template's includes found beside it now (the new file lives elsewhere).
-    const includes = {}
-    if (toss && input) {
-      for (const [, v] of t.text.matchAll(/^\s*<\S+\s+(\S+)/gm)) {
-        const got = await findInclude(from, v)
-        if (got?.path) includes[v] = got.path
-      }
-    }
-    const text = toss && input ? tossText(t.text, { output: input, run: toss.run, label: toss.label, project: toss.project, template: from, includes })
+    const text = toss && input ? tossText(t.text, { output: input, run: toss.run, label: toss.label, project: toss.project, template: from, search })
       : input ? withInput(t.text, input) : t.text
     made = await newFile({ ...where, text })
   } else {

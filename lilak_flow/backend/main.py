@@ -407,7 +407,7 @@ def find_include(here: Path, value: str) -> dict:
     if not v:
         return {"state": "unknown"}
     if v[0] in "/$.~":
-        tries = [Path(os.path.expandvars(os.path.expanduser(v))) if v[0] != "." else here / v]
+        tries = [Path(expand(os.path.expanduser(v))) if v[0] != "." else here / v]
     else:
         names = [v] if v.endswith(tuple("." + f for f in INCLUDE_FORMATS)) else [f"{v}.{f}" for f in INCLUDE_FORMATS]
         tries = [d / n for d in (here, LILAK_PATH / "common", LILAK_PATH / "common" / "draw_style") for n in names]
@@ -553,6 +553,12 @@ def run_env(env=None) -> dict:
     return {k: v for k, v in (os.environ if env is None else env).items() if not SECRET_RX.search(k)}
 
 
+def expand(s: str) -> str:
+    """os.path.expandvars on run_env(): $NAME and ${NAME} of a secret stay as written (never its value)."""
+    env = run_env()
+    return re.sub(r"\$(\w+|\{([^}]*)\})", lambda m: env.get(m.group(2) if m.group(2) is not None else m.group(1), m.group(0)), str(s))
+
+
 def env_value(name: str) -> str:
     """An e{NAME} as a run here reads it: empty for a secret's name."""
     return "" if SECRET_RX.search(name) else os.environ.get(name, "")
@@ -615,7 +621,7 @@ def reads_input(cls: str) -> bool:
 
 def _at(here: Path, name: str) -> dict:
     """A file LILAK names, and whether it is there (a run starts in the macro's folder)."""
-    q = Path(os.path.expandvars(os.path.expanduser(name)))
+    q = Path(expand(os.path.expanduser(name)))
     q = q if q.is_absolute() else here / q
     st = q.stat() if q.is_file() else None
     return {"path": name, "exists": q.exists(), "full": str(q),
@@ -920,7 +926,7 @@ def out_dir(body: dict = Body(...), _: dict = Depends(manager)) -> dict:
 
 def _near(item_id: str, path: str) -> Path:
     """A path as a run of this file reads it: relative ones from the file's own folder ($VARS, ~ too)."""
-    q = Path(os.path.expandvars(os.path.expanduser(path)))
+    q = Path(expand(os.path.expanduser(path)))
     return q if q.is_absolute() else item_path(item_id).parent / q
 
 

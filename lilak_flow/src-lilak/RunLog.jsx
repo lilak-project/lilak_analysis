@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { portalUser, load, save } from 'racklist'
 import { tr } from 'lilak-ui/i18n.jsx'
-import { execStart, execState, addLog, updateLog, logbookProject, registerPars } from './api.js'
-import { setStale, useStale, setRunState } from './toolstate.js'
+import { execStart, execState, addLog, updateLog, logbookProject, registerPars, loadFile } from './api.js'
+import { setStale, useStale, setRunState, useEnv } from './toolstate.js'
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const KEY = (id) => `lilak_flow.run.${id}`
+// What the last good Init of a file ran on (the file's version and its settings; not the Init values, which an
+// Init itself changes): Run waits until it is what the file is now.
+const OK = (id) => `lilak_flow.initok.${id}`
 const TAIL = 20000   // what the browser keeps of root's output, for the drawer when you come back
 
 /** Init or run this file here, and log it in the set's logbook: a log when it starts, its outcome
@@ -32,7 +35,16 @@ export default function RunLog({ id, path, block = '', exists = false, onAsk, pa
   const par = (k) => pars.find(([x]) => x === k)?.[1] || ''
   const run = par('LKRun/RunID'), tag = par('LKRun/Tag')
   const name = stem(out, par) || path.split('/').pop()
-  const stale = useStale(id)   // changed since the last good Init: Init first, Run waits
+  const changed = useStale(id)   // changed since the last good Init: Init first, Run waits
+  // Run waits too for a good Init on what the file and its settings are now (a file just made, or
+  // changed in another page, has had none).
+  const env = useEnv(id)
+  const [ver, setVer] = useState(null)
+  useEffect(() => { let on = true; loadFile(id).then((f) => on && setVer(f.version), () => {}); return () => { on = false } }, [id, changed])
+  const envNow = useRef(env)
+  envNow.current = env
+  const noInit = ver == null || load(OK(id), null) !== JSON.stringify([ver, env])
+  const stale = changed || noInit
   const keep = (r) => save(KEY(id), { ...r, st: r.st && { ...r.st, tail: String(r.st.tail || '').slice(-TAIL) } })
 
   // Watch run `rid` to its end, then write its outcome to the log.
@@ -61,7 +73,11 @@ export default function RunLog({ id, path, block = '', exists = false, onAsk, pa
     try {
       if (log) log = { ...(await updateLog(log.id, { title: `${name} ${log.at || ''} ${Mode}${st.ok ? '' : ` ${tr('av_run_failed')}`}`, body })), at: log.at, params: log.params }
     } catch (e) { if (live.current) setSaid({ error: tr('av_run_nolog', e.message) }) }
-    if (st.ok) setStale(id, false)
+    if (st.ok) {
+      setStale(id, false)
+      const f = await loadFile(id).catch(() => null)
+      if (f) { save(OK(id), JSON.stringify([f.version, envNow.current])); if (live.current) setVer(f.version) }
+    }
     window.dispatchEvent(new CustomEvent('lilak_flow:ran', { detail: { id } }))   // the output card reads its RunHeader again
     keep({ mode, rid, log: log && { id: log.id, title: log.title, at: log.at, params: log.params }, st, written: true, fresh: !!log })
     if (live.current) setSaid((s) => ({ ...s, ok: st.ok, log, fresh: !!log }))
@@ -121,7 +137,7 @@ export default function RunLog({ id, path, block = '', exists = false, onAsk, pa
   // The Run button as it stands (off and why, asking before it writes over), for a copy of it elsewhere
   // (the Init values tab): that copy presses this one (lilak_flow:press), so it does just what this does.
   const runOff = !!now || !proj || stale || !!block
-  const runTitle = !proj ? tr('av_run_noset') : block ? tr(block) : stale ? tr('av_run_stale') : tr('av_run_run_hint', proj)
+  const runTitle = !proj ? tr('av_run_noset') : block ? tr(block) : stale ? tr(changed ? 'av_run_stale' : 'av_run_noinit') : tr('av_run_run_hint', proj)
   const runLabel = now?.mode === 'run' ? `Run · ${now.seconds} s` : sure ? tr('av_over_sure') : 'Run'
   const pressRun = () => (exists && !sure ? (setSure(true), onAsk?.()) : (setSure(false), go('run')))
   const pressRef = useRef(pressRun)
@@ -136,7 +152,7 @@ export default function RunLog({ id, path, block = '', exists = false, onAsk, pa
     <>
       {['init', 'run'].map((m) => (
         <button key={m} type="button" className={`rl-btn${(m === 'run') !== stale ? ' av-go' : ''}`} disabled={!!now || !proj || (m === 'run' && (stale || !!block))}
-          title={!proj ? tr('av_run_noset') : m === 'run' && block ? tr(block) : m === 'run' && stale ? tr('av_run_stale') : tr(`av_run_${m}_hint`, proj)}
+          title={!proj ? tr('av_run_noset') : m === 'run' && block ? tr(block) : m === 'run' && stale ? tr(changed ? 'av_run_stale' : 'av_run_noinit') : tr(`av_run_${m}_hint`, proj)}
           onBlur={() => setSure(false)}
           onClick={() => (m === 'run' && exists && !sure ? (setSure(true), onAsk?.()) : (setSure(false), go(m)))}>
           {now?.mode === m ? `${m === 'init' ? 'Init' : 'Run'} · ${now.seconds} s` : m === 'run' && sure ? tr('av_over_sure') : m === 'init' ? 'Init' : 'Run'}</button>

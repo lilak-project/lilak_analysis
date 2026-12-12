@@ -81,7 +81,7 @@ export default {
   np_cfg_text: 'Content',
   np_cfg_files: 'Kept inputs',
   np_pick_cfg_n: (n) => `Open kept inputs (${n})`,
-  np_pick_open_n: (n) => `Open editors (${n})`,
+  np_pick_open_n: (n) => `Open (${n})`,
   np_no_script: 'No script here runs this label.',
   np_dirs_n: (n) => `${n} scripts`,
   np_dirs_count: (n) => `${n} scripts`,

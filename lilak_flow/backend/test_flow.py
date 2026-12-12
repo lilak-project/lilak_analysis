@@ -473,3 +473,10 @@ try:
 finally:
     main.classes = _cl
 print("tasks ok")
+
+# A path's $VARS: a secret's name stays as written (its value never reaches a reply: /api/flow/include, /check).
+os.environ["PORTAL_SERVICE_KEY"], os.environ["MY_DATA"] = "sekrit", "/d"
+assert main.expand("$MY_DATA/${PORTAL_SERVICE_KEY}/$PORTAL_SERVICE_KEY/$NOPE") == "/d/${PORTAL_SERVICE_KEY}/$PORTAL_SERVICE_KEY/$NOPE"
+import json as _js
+assert "sekrit" not in _js.dumps(main.find_include(Path("/tmp"), "$PORTAL_SERVICE_KEY"))
+print("expand ok")

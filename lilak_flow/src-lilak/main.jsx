@@ -68,7 +68,7 @@ const pick = (api) => {
             await api.reload()
             api.openItem(made.id)
           } catch (e) { api.setNote(e.message) }
-        }}>{tr('av_merge')}</button>
+        }}>{tr('av_merge_btn')}</button>
     </>
   )
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { tr } from 'lilak-ui/i18n.jsx'
-import { loadFile, saveFile, checkPaths, searchCheck, fixOutDir, listDir, classDoc } from './api.js'
+import { loadFile, saveFile, checkPaths, searchCheck, fixOutDir, classDoc } from './api.js'
 import { openBrowse } from 'racklist'
 import Icon from 'lilak-ui/icons.jsx'
 import { applyGuide, isOff, fromFile } from './rows.js'
@@ -47,6 +47,9 @@ function draftOf(rows) {
     runKind: one('RunIDRange') ? 'range' : one('RunIDList') ? 'list' : 'one',
     run: one('RunID'), list: one('RunIDList'), range: one('RunIDRange'),
     outTag: one('Tag'), outPath: one('OutputPath'),
+    // A task that reads its own file (ATNPFlatDriftElectronTask/InputFileName): what it reads wins over LKRun's.
+    taskIn: rows.filter((r) => r.kind === 'parameter' && r.group !== 'LKRun' && /^Input(File)?Name$|^InputFile$/.test(r.name) && !isOff(r) && String(r.value ?? '').trim())
+      .map((r) => [`${r.group}/${r.name}`, String(r.value).trim()]),
   }
 }
 
@@ -56,7 +59,7 @@ export function changesOf(d, parts) {
   if (parts.includes('run')) { set['LKRun/Name'] = [d.name]; set['lilak/run'] = [d.allEvents ? '0' : String(d.events).trim()] }
   if (parts.includes('input')) {
     if (d.mode === 'search') {
-      set['LKRun/SearchRun'] = [d.tag === 'mfm' ? (d.recursive ? 'mfm recursive' : 'mfm') : d.rootTag]
+      set['LKRun/SearchRun'] = [`${d.tag === 'mfm' ? 'mfm' : d.rootTag.trim()}${d.recursive ? ' recursive' : ''}`]
       set['LKRun/InputPath'] = d.paths.filter((p) => p.trim())
       off.push('LKRun/InputFile')
       if (d.runKind === 'one') { set['LKRun/RunID'] = [d.run]; off.push('LKRun/RunIDList', 'LKRun/RunIDRange') }
@@ -108,47 +111,28 @@ function useCheck(run, deps) {
   return [got, again]
 }
 
-/** "Folders just inside": each folder written gets the folders right inside it added below it, one line
- *  each, for LILAK to look in (it looks only right inside each InputPath). One level, no deeper. */
-function SubFolders({ id, d, put }) {
-  const [said, setSaid] = useState('')
-  const add = async () => {
-    setSaid('')
-    try {
-      const typed = d.paths.filter((p) => p.trim())
-      const full = (await checkPaths(id, { dirs: typed })).dirs
-      const out = []
-      for (let i = 0; i < typed.length; i += 1) {
-        out.push(typed[i])
-        if (!full[i]?.exists) continue
-        const at = await listDir(full[i].full)
-        out.push(...at.dirs.map((x) => `${at.path}/${x.name}`))
-      }
-      const all = [...new Set(out)]
-      if (all.length === typed.length) setSaid(tr('av_g_sub_none'))
-      put({ recursive: false, paths: all })
-    } catch (e) { setSaid(e.message) }
-  }
-  return (<>
-    <div className="av-g-line"><button type="button" className="rl-btn" onClick={add}><Icon name="folder-plus" size={13} /> {tr('av_g_sub_add')}</button></div>
-    <div className="av-say">{said || tr('av_g_sub_say')}</div>
-  </>)
-}
+/** Below the folders too or not (LKRun/SearchRun <tag> recursive): LILAK looks right inside each InputPath, or at every depth. */
+const Recursive = ({ d, put }) => (<>
+  <Choice value={d.recursive ? 'yes' : 'no'} set={(v) => put({ recursive: v === 'yes' })} options={[['no', tr('av_g_rec_here')], ['yes', tr('av_g_rec_deep')]]} />
+  <div className="av-say">{tr(d.recursive ? 'av_g_rec_deep_say' : 'av_g_rec_here_say')}</div>
+</>)
+
+/** The tasks that read a file of their own: that, not what LKRun gives, is the input. */
+const TaskInputs = ({ d }) => (d.taskIn.length ? (<>
+  <div className="av-say">{tr('av_g_taskin_say')}</div>
+  <div className="av-g-files">{d.taskIn.map(([k, v]) => <div key={k}>{k}  <b>{v}</b></div>)}</div>
+</>) : null)
 
 function SearchCheck({ id, d, env, put }) {
   const runs = runsOf(d, env)
-  const [moved, setMoved] = useState(null)   // { at, subs }: a folder whose runs were found below it
+  const [moved, setMoved] = useState(null)   // { at, n }: a folder whose runs were found below it
   const [got, again] = useCheck(() => searchCheck(id, { tag: d.tag === 'mfm' ? 'mfm' : d.rootTag, paths: d.paths, runs, name: withEnv(d.name, env), recursive: d.recursive }), [d.paths.join('\n'), d.recursive])
-  // Found below a folder (Scope looks at every depth; LILAK only right inside each InputPath): the
-  // folders that hold them become the InputPaths written, and the check runs again on them.
+  // Found below a folder only (LILAK, not recursive, looks right inside each InputPath): searching below is turned on, and checked again.
   useEffect(() => {
     const deeper = Object.entries(got?.deeper || {})
-    if (!deeper.length) return
-    // The folders just inside that hold the runs are added below their folder, one line each (what
-    // LILAK then looks in is in sight, and nothing deeper — a backup, a merge — slips in).
-    const subs = deeper.flatMap(([, ss]) => ss)
-    setMoved({ at: deeper.map(([at]) => at).join(', '), subs })
-    put((x) => ({ recursive: false, paths: [...new Set([...x.paths.filter((p) => p.trim()), ...subs])] }))
+    if (!deeper.length || d.recursive) return
+    setMoved({ at: deeper.map(([at]) => at).join(', '), n: deeper.reduce((a, [, ss]) => a + ss.length, 0) })
+    put({ recursive: true })
   }, [got])   // eslint-disable-line react-hooks/exhaustive-deps
   if (!got || got.busy) return <div className="av-say">{tr('av_g_checking')}</div>
   if (got.error) return <div className="av-say bad">{got.error}</div>
@@ -162,7 +146,8 @@ function SearchCheck({ id, d, env, put }) {
     <div className="av-g-files">{Object.entries(got.runs).slice(0, 50).flatMap(([r, fs]) => (fs.length ? fs : [null]).map((f, i) => (
       <div key={`${r}${i}`} className={f ? '' : 'bad'}>{`run ${r}: `}{f || tr('av_g_found_none')}</div>
     )))}</div>
-    {moved && <div className="av-g-deeper"><div className="av-say">{tr('av_g_deeper_added', moved.at, moved.subs.length)}</div></div>}
+    {d.recursive && n > 0 && <div className="av-say">{tr('av_g_rec_check')}</div>}
+    {moved && <div className="av-g-deeper"><div className="av-say">{tr('av_g_deeper_rec', moved.at, moved.n)}</div></div>}
     <button type="button" className="rl-btn" onClick={again}>{tr('av_g_check_again')}</button>
   </>)
 }
@@ -224,7 +209,7 @@ function stepsOf(part, d, put, id, env, api) {
     body: <input className="rl-in av-g-in" autoFocus value={d.name} placeholder="atomx" onChange={(e) => put({ name: e.target.value })} />,
     ok: !!d.name.trim() }
   const mode = { key: 'mode', part: 'input', title: tr('av_g_mode'), say: tr('av_g_mode_say'),
-    body: <Choice value={d.mode} set={(v) => put({ mode: v })} options={[['search', tr('av_g_mode_search')], ['direct', tr('av_g_mode_direct')]]} />, ok: true }
+    body: (<><Choice value={d.mode} set={(v) => put({ mode: v })} options={[['search', tr('av_g_mode_search')], ['direct', tr('av_g_mode_direct')]]} /><TaskInputs d={d} /></>), ok: true }
   const search = [
     { key: 'tag', part: 'input', title: tr('av_g_tag'), say: d.tag === 'mfm' ? tr('av_g_tag_mfm') : tr('av_g_tag_root', withEnv(d.name, env) || 'Name'),
       body: (<>
@@ -234,7 +219,7 @@ function stepsOf(part, d, put, id, env, api) {
     { key: 'paths', part: 'input', title: tr('av_g_paths'), say: tr('av_g_paths_say'),
       body: (<>
         <Paths id={id} api={api} title={tr('av_g_paths')} list={d.paths} set={pathsSet('paths')} pickInto={into('paths')} want="dir" many />
-        <SubFolders id={id} d={d} put={put} />
+        <Recursive d={d} put={put} />
       </>), ok: d.paths.some((p) => p.trim()) },
     { key: 'runs', part: 'input', title: tr('av_g_runs'), say: tr('av_g_runs_say'),
       body: (<>
@@ -245,11 +230,11 @@ function stepsOf(part, d, put, id, env, api) {
         <div className="av-say">{tr(`av_g_run_${d.runKind}_say`)}{runsOf(d, env).length > 1 ? ` (${tr('av_g_runs_n', runsOf(d, env).length)})` : ''}</div>
       </>), ok: runsOf(d, env).length > 0 },
     { key: 'found', part: 'input', title: tr('av_g_found_title'), say: tr('av_g_found_say'),
-      body: <SearchCheck id={id} d={d} env={env} put={put} />, ok: true },
+      body: (<><SearchCheck id={id} d={d} env={env} put={put} /><TaskInputs d={d} /></>), ok: true },
   ]
   const direct = [
     { key: 'files', part: 'input', title: tr('av_g_files'), say: tr('av_g_files_say'),
-      body: <Paths id={id} api={api} title={tr('av_g_files')} list={d.files} set={pathsSet('files')} pickInto={into('files')} want="file" many />, ok: d.files.some((p) => p.trim()) },
+      body: (<><Paths id={id} api={api} title={tr('av_g_files')} list={d.files} set={pathsSet('files')} pickInto={into('files')} want="file" many /><TaskInputs d={d} /></>), ok: d.files.some((p) => p.trim()) || d.taskIn.length > 0 },
     { key: 'filecheck', part: 'input', title: tr('av_g_found_title'), say: tr('av_g_filecheck_say'),
       body: <FileCheck id={id} files={d.files} />, ok: true },
   ]
