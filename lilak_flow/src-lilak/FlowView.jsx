@@ -132,7 +132,7 @@ export default function FlowView({ flow, api }) {
     <div className="av-view">
       <div className="av-bar">
         <span className="av-path" title={flow.path}>{flow.path}</span>
-        {flow.flow && <RunLog id={id} path={flow.path} block={block} exists={!!got?.model?.files?.output?.exists} onAsk={() => act.showOut()} pars={got?.model?.init || []} out={got?.model?.files?.output?.path} onState={onRun}
+        {flow.flow && <RunLog onNote={api?.setNote} id={id} path={flow.path} block={block} exists={!!got?.model?.files?.output?.exists} onAsk={() => act.showOut()} pars={got?.model?.init || []} out={got?.model?.files?.output?.path} onState={onRun}
           openInit={act.init}
           openRec={(r, label) => api?.openEdit?.({ id: `rec:${r.svc}:${r.id}`, kind: 'rec', who: `${r.svc}/${r.proj}/${r.id}`, label })} />}
         <button type="button" className="rl-btn" onClick={() => load(true)}>{tr('av_reload')}</button>

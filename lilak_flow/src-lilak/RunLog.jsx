@@ -23,7 +23,7 @@ const stem = (out, par) => {
 }
 
 /** `pars`: the board's dry Init values ([[group/name, value]]); `out`: the output file it named. */
-export default function RunLog({ id, path, block = '', exists = false, onAsk, pars = [], out, onState, openRec, openInit }) {
+export default function RunLog({ id, path, block = '', exists = false, onAsk, pars = [], out, onState, openRec, openInit, onNote }) {
   const [now, setNow] = useState(null)      // { mode, seconds } while it runs
   const [said, setSaid] = useState(null)    // { ok, log, error }
   const [sure, setSure] = useState(false)   // Run pressed once over an output already there
@@ -41,6 +41,8 @@ export default function RunLog({ id, path, block = '', exists = false, onAsk, pa
   envNow.current = env
   const noInit = ver == null || load(OK(id), null) !== JSON.stringify([ver, env])
   const stale = changed || noInit
+  // A refusal or failure goes to the service's bottom bar (where its other messages are), not into this row.
+  useEffect(() => { if (said?.error) onNote?.(said.error) }, [said?.error])   // eslint-disable-line react-hooks/exhaustive-deps
   const keep = (r) => save(KEY(id), { ...r, st: r.st && { ...r.st, tail: String(r.st.tail || '').slice(-TAIL) } })
 
   // Watch run `rid` to its end. `pset`: the parameters set a Run started from.
@@ -133,7 +135,6 @@ export default function RunLog({ id, path, block = '', exists = false, onAsk, pa
       ))}
       <button type="button" className="rl-btn" disabled={!said?.pset} title={said?.pset ? tr('av_pars_open') : tr('av_pars_none')}
         onClick={() => openRec?.(said.pset, `parameters · ${name}`)}>parameters</button>
-      {said?.error && <span className="av-bad" title={said.error}>{said.error}</span>}
     </>
   )
 }

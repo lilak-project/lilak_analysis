@@ -21,7 +21,7 @@ export const NODE_W = 232                 // a card at its widest
 export const MIN_W = 120                  // narrower than this, it scrolls instead
 export const COL_GAP = 32                 // gap between columns: lines go down it
 export const PAD = 16                     // around the table
-const LANE = 6                            // lines in one gap stand this far apart, closer if many
+const LANE = 10                           // lines in one gap stand this far apart: the gap widens to fit them
 const LANE_EDGE = 5                       // no lane nearer a card than this
 const CARD_GAP = 8                        // between one card and the next: no two cards touch
 
@@ -217,17 +217,23 @@ export function flowLayout(model, room = 0, picked = null) {
       ...by.outbranch.map((n) => card('outbranch', n))],
   ]
 
+  const colOf0 = (id) => { const i = columns.findIndex((c) => c.some((d) => d.n.id === id)); return i < 0 ? null : i }
   const cols = columns.filter((c) => c.length).length
-  const w = room ? Math.floor(Math.min(NODE_W, Math.max(MIN_W, (room - 2 * PAD - (cols - 1) * COL_GAP) / cols))) : NODE_W
+  // A gap is as wide as its lines need (each line leaves from the column on its left).
+  const nLines = columns.map(() => 0)
+  for (const { l: [a, , b] } of links) if (colOf0(a) != null && colOf0(b) != null) nLines[colOf0(a)]++
+  const gapAfter = nLines.map((n) => Math.max(COL_GAP, 2 * LANE_EDGE + (n - 1) * LANE))
+  const gaps = columns.reduce((sum, c, ci) => sum + (c.length && ci < columns.length - 1 && columns.slice(ci + 1).some((d) => d.length) ? gapAfter[ci] : 0), 0)
+  const w = room ? Math.floor(Math.min(NODE_W, Math.max(MIN_W, (room - 2 * PAD - gaps) / cols))) : NODE_W
   const nodes = [], at = {}, colOf = {}
   const xs = [], cursor = [], next = []   // per column: its x, the first free y, the next card to place
-  let x = PAD
+  let x = PAD, last = 0
   for (const [ci, column] of columns.entries()) {
     xs[ci] = x; cursor[ci] = PAD; next[ci] = 0
     for (const c of column) colOf[c.n.id] = ci
-    if (column.length) x += w + COL_GAP
+    if (column.length) { x += w + gapAfter[ci]; last = ci }
   }
-  const width = x - COL_GAP + PAD
+  const width = x - gapAfter[last] + PAD
   // Place a column's cards in order up to (and with) card `id`, that one no higher than `y`.
   const placeTo = (ci, id = null, y = 0) => {
     const column = columns[ci]
@@ -286,9 +292,8 @@ export function flowLayout(model, room = 0, picked = null) {
     const { y } = portAt(node, 'keep', 'right'), x0 = node.position.x
     edges.push({ id: `${t.id}:input→keep`, source: t.id, target: t.id, inner: true, d: `M${x0 + 50},${y}H${x0 + node.w - 46}` })
   }
-  const gaps = Map.groupBy(lines, (l) => l.a.x)
-  for (const group of gaps.values()) {
-    const step = Math.min(LANE, (COL_GAP - 2 * LANE_EDGE) / Math.max(1, group.length - 1))
+  for (const group of Map.groupBy(lines, (l) => l.a.x).values()) {
+    const step = LANE
     group.forEach(({ a, b, e }, i) => {
       const gx = Math.round((a.x + LANE_EDGE + i * step) * 10) / 10
       edges.push({ ...e, d: `M${a.x},${a.y}H${gx}V${b.y}H${b.x}` })

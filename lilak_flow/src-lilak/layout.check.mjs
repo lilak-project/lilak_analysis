@@ -122,7 +122,11 @@ const many = flowLayout({ nodes: [
 const lanes = many.edges.filter((e) => !e.chain).map((e) => nums(e.d)[2])
 const ax = many.nodes.find((n) => n.id === 'A'), right = ax.position.x + ax.w
 assert.equal(new Set(lanes).size, 8, 'eight lines, eight lanes')
-assert.ok(lanes.every((g) => g > right && g < right + COL_GAP), 'all inside the gap')
+const next = many.nodes.find((n) => n.id === 'a').position.x
+assert.ok(next - right > COL_GAP, 'eight lines widen their gap')
+assert.ok(lanes.every((g) => g > right && g < next), 'all inside the gap')
+const sorted = [...lanes].sort((p, q) => p - q)
+assert.ok(sorted.slice(1).every((g, i) => g - sorted[i] >= 10), 'lanes at least 10 apart')
 
 // Picking a card moves nothing: its buttons take the class row it already has.
 const pk = flowLayout(model, 0, 'T'), pn = (id) => pk.nodes.find((n) => n.id === id)
