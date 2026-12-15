@@ -97,8 +97,9 @@ function Form({ title, preset, withTemplate, toss, onDone }) {
                 {/* ponytail: search only for a run from nptool runner (Name, RunID, tag from its output's name); +new's waits. */}
                 <button type="button" className={`rl-btn${input === 'search' ? ' on' : ''}`} disabled={!toss} title={toss ? '' : tr('av_toss_search_off')} onClick={() => setInput('search')}>{tr('av_toss_search')}</button>
               </span>
-              {input !== 'none' ? <input className="rl-in rl-mono" value={path} placeholder="/path/to/file.root" onChange={(e) => setPath(e.target.value)} /> : null}
-              {input === 'search' ? <span className="av-sub">{(() => { const s = searchOf(path.trim()); return s ? `LKRun/Name ${s.name} · RunID ${s.run} · SearchRun ${s.tag} · InputPath ${s.path}` : tr('av_toss_search_bad') })()}</span> : null}
+              {/* Always there (greyed with none, the line blank but for search): a choice does not change the dialog's height. */}
+              <input className="rl-in rl-mono" value={path} placeholder="/path/to/file.root" disabled={input === 'none'} onChange={(e) => setPath(e.target.value)} />
+              <span className="av-sub av-keep">{input !== 'search' ? '' : (() => { const s = searchOf(path.trim()); return s ? `LKRun/Name ${s.name} · RunID ${s.run} · SearchRun ${s.tag} · InputPath ${s.path}` : tr('av_toss_search_bad') })()}</span>
             </span>
           </label>
         </>)}

@@ -784,7 +784,7 @@ def _draw(p: Path) -> dict:
 
 
 # Init and run, here (not on jobboard): the run goes on in the background, the page asks how it is
-# and writes the outcome to the set's logbook. jobrun/lilak_run.py makes the command (root in a login
+# and follows it to the end. jobrun/lilak_run.py makes the command (root in a login
 # shell, from the file's folder), as it did for the jobboard recipes.
 RUNNER = Path(__file__).resolve().parent.parent / "jobrun" / "lilak_run.py"
 _runs: dict = {}

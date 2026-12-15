@@ -12,7 +12,7 @@ import TaskPane from './TaskPane.jsx'
 import LogView from './LogView.jsx'
 import Guide from './Guide.jsx'
 import { tr } from 'lilak-ui/i18n.jsx'
-import { newFile, logbookProject } from './api.js'
+import { newFile } from './api.js'
 import { askNewFile } from './NewFile.jsx'
 import { takeToss, askToss } from './toss.jsx'
 
@@ -30,8 +30,6 @@ const editors = {
   init: (tab, api) => <InitView id={tab.who} onClose={() => api.closeEdit(tab.id)} />,
   // Adding a task to a run, beside its board: who is `id|branch|branchType` (from the Run card's + or a branch card).
   tasks: (tab, api) => <TaskPane key={tab.who} who={tab.who} onClose={() => api.closeEdit(tab.id)} />,
-  // A logbook log this page wrote (an Init or Run): who is its id.
-  log: (tab) => <LogView svc="logbook" proj={logbookProject()} id={tab.who} />,
   // Another service's record: who is `svc/proj/id` (the parameters set a run used).
   // A card's guide (run, inputfile, outputfile) for a file: who is `which|id`.
   guide: (tab, api) => { const [which, ...id] = (tab.who || '').split('|'); return <Guide which={which} id={id.join('|')} api={api} /> },

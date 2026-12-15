@@ -74,17 +74,8 @@ export const execState = async (rid) => (await ask(`exec/${rid}`)).body
 export const listRuns = async () => (await ask('runs')).body
 export const getRun = async (rid) => (await ask(`runs/${rid}`)).body
 
-/** The set's logbook (its linked project): a log written, or one changed, by the person at the page. */
-export const logbookProject = () => linkProject('logbook')
-async function logbook(path, payload) {
-  const r = await fetch(`/pp/logbook/${logbookProject()}/api/${path}`, { method: 'POST',
-    headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
-  const body = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(body.detail || `logbook ${r.status}`)
-  return body.record
-}
 /** These values as a set of the set's parameters service (an existing one with the same values
- *  answers instead): the address a logbook log's Parameters field stores. */
+ *  answers instead): the address a Run keeps of the values it started from. */
 export async function registerPars(text, title) {
   const proj = linkProject('parameters')
   if (!proj) return null
@@ -94,8 +85,6 @@ export async function registerPars(text, title) {
   if (!r.ok) throw new Error(body.detail || `parameters ${r.status}`)
   return { svc: 'parameters', proj, id: body.record.id }
 }
-export const addLog = (record) => logbook('records', { key: 'logs', record })
-export const updateLog = (id, fields) => logbook('records/update', { key: 'logs', id, fields })
 
 /** A new parameter file: { project, folder, name } and what goes in it (rows, text, ids, template). */
 export const newFile = async (what) => (await ask('new', { method: 'POST', body: JSON.stringify(what) })).body

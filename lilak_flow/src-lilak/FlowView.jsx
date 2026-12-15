@@ -53,7 +53,7 @@ export default function FlowView({ flow, api }) {
     // Opened only if it is not: the board coming back into sight (a browsing tab closed beside it)
     // does not take the pane from the tab in front (the guide).
     if (!a.panes.tabs.some((t) => t.kind === 'item' && t.who === id)) a.openItem?.(id)
-    // Only other files' editors leave: a class's code, Init values and logbook logs stay.
+    // Only other files' editors leave: a class's code, Init values and parameter sets stay.
     for (const t of a.panes.tabs) if (t.kind === 'item' && t.who !== id) a.panes.leave(t.id)
   }, [id])
   // Saved in its editor: draw the file as it is now.
@@ -112,7 +112,7 @@ export default function FlowView({ flow, api }) {
       const f = await findInclude(id, value)
       if (f.id) { setSaid(''); api?.openItem?.(f.id) } else setSaid(f.path ? tr('av_include_not_mac', f.path) : tr('av_include_missing', value))
     },
-    // The top bar's Run (RunLog) does it, so its state and its logbook link stay in one place.
+    // The top bar's Run (RunLog) does it, so its state stays in one place.
     stale: useStale(id),
     block,
     exists: !!got?.model?.files?.output?.exists,
@@ -134,8 +134,7 @@ export default function FlowView({ flow, api }) {
         <span className="av-path" title={flow.path}>{flow.path}</span>
         {flow.flow && <RunLog id={id} path={flow.path} block={block} exists={!!got?.model?.files?.output?.exists} onAsk={() => act.showOut()} pars={got?.model?.init || []} out={got?.model?.files?.output?.path} onState={onRun}
           openInit={act.init}
-          openRec={(r, label) => api?.openEdit?.({ id: `rec:${r.svc}:${r.id}`, kind: 'rec', who: `${r.svc}/${r.proj}/${r.id}`, label })}
-          openLog={(log) => api?.openEdit?.({ id: `log:${log.id}`, kind: 'log', who: log.id, label: `logbook · ${log.title || ''}` })} />}
+          openRec={(r, label) => api?.openEdit?.({ id: `rec:${r.svc}:${r.id}`, kind: 'rec', who: `${r.svc}/${r.proj}/${r.id}`, label })} />}
         <button type="button" className="rl-btn" onClick={() => load(true)}>{tr('av_reload')}</button>
       </div>
       {!got && <div className="av-say">{tr('av_loading')}</div>}

@@ -101,6 +101,8 @@
 .av-veil { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgb(15 23 42 / .35); }
 .av-dialog { width: min(560px, calc(100vw - 32px)); background: var(--rk-panel); border: 1px solid var(--rk-ink); color: var(--rk-text);
   font-family: var(--font-sans); font-size: var(--rk-fs, 15px); }
+.av-dialog .rl-btn:active { transform: none; }   /* a press does not move the dialog's buttons */
+.av-keep { min-height: 2.6em; overflow-wrap: anywhere; }   /* the line under Input keeps its place, empty or not */
 .av-drow { display: flex; align-items: flex-start; gap: 10px; padding: 6px 10px; border-top: 1px solid var(--rk-line); }
 .av-drow > span:first-child { flex: 0 0 72px; line-height: 26px; color: var(--rk-dim); }
 .av-chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }

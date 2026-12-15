@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { tr } from 'lilak-ui/i18n.jsx'
 
-/** Another service's record (a logbook log, a parameters set this page made for a run), opened in an
+/** Another service's record (a parameters set this page made for a run), opened in an
  *  editor pane: that service's own editor for it (its ?solo= page, the way rack services open each
  *  other's records), locked until unlocked. */
 export default function LogView({ svc, proj, id }) {
