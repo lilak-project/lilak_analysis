@@ -29,6 +29,12 @@ export async function saveItems(next, doc) {
 /** A LILAK class's document (meta/docs/<Class>.json): its parameters, for the task guide. Kept per page. */
 const docs = new Map()
 export const classDoc = (cls) => {
+  // Named passes share class metadata but edit separate parameter groups.
+  const base = cls.split('/')[0]
+  if (base !== cls) return classDoc(base).then((doc) => ({
+    ...doc, class: cls, params: (doc.params || []).map((p) => p.name.startsWith(base + '/')
+      ? { ...p, name: cls + p.name.slice(base.length) } : p),
+  }))
   if (!docs.has(cls)) docs.set(cls, ask(`classdoc/${encodeURIComponent(cls)}`).then((r) => r.body).catch((e) => { docs.delete(cls); throw e }))
   return docs.get(cls)
 }
@@ -117,7 +123,7 @@ export function remember(flows) {
 }
 
 /** A class's header (`h`) or source (`cpp`), read only: { path, text }. */
-export const loadCode = async (cls, kind) => (await ask(`code?cls=${encodeURIComponent(cls)}&kind=${kind}`)).body
+export const loadCode = async (cls, kind) => (await ask(`code?cls=${encodeURIComponent(cls.split('/')[0])}&kind=${kind}`)).body
 
 /** What `lilak/add` can take: { tasks, detectors }, asked once a page. */
 let kinds = null
@@ -141,6 +147,9 @@ export const searchCheck = async (id, what) => (await ask('searchcheck', { metho
 export const listDir = async (path) => (await ask(`../browse?path=${encodeURIComponent(path)}`)).body
 
 export const loadClassPars = (cls) => {
+  const base = cls.split('/')[0]
+  if (base !== cls) return loadClassPars(base).then((pars) => pars.map((p) =>
+    p.group === base ? { ...p, group: cls } : p))
   if (!classPars.has(cls)) classPars.set(cls, ask(`classpars?cls=${encodeURIComponent(cls)}`).then((r) => r.body.pars || []))
   return classPars.get(cls)
 }

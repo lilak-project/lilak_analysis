@@ -35,7 +35,7 @@ function Acts({ node, act }) {
   const b = (long, short) => <><span className="l">{long}</span><span className="s">{short}</span></>
   const btn = (k, label, fn, extra = '', off = false, title) => <button key={k} type="button" className={`rl-btn${extra}`} disabled={off} title={title} onClick={fn}>{label}</button>
   const make = {
-    doc: () => <a key="doc" className="rl-btn" title={`${cls} doc`} href={`https://lilak-project.github.io/lilak_doxygen/class${cls}.html`} target="_blank" rel="noreferrer">{b('doc', 'doc')}</a>,
+    doc: () => <a key="doc" className="rl-btn" title={`${cls} doc`} href={`https://lilak-project.github.io/lilak_doxygen/class${cls.split('/')[0]}.html`} target="_blank" rel="noreferrer">{b('doc', 'doc')}</a>,
     h: () => btn('h', b('header', '.h'), () => act.code?.(cls, 'h')),
     cpp: () => btn('cpp', b('source', '.cpp'), () => act.code?.(cls, 'cpp')),
     add: () => btn('add', b(tr('av_act_add'), '+'), () => act.tasks?.()),

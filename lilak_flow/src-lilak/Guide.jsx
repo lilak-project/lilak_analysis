@@ -456,7 +456,7 @@ export default function Guide({ id, which, api }) {
     return () => window.removeEventListener('lilak_flow:guide-fresh', on)
   }, [key])   // eslint-disable-line react-hooks/exhaustive-deps
   const put = (patch) => setD((x) => ({ ...x, ...(typeof patch === 'function' ? patch(x) : patch) }))
-  const sid = (s) => (cls ? `cls:${cls}:${s.key === 'about' ? 'about' : s.title}` : `guide:${s.key}`)
+  const sid = (s) => (cls ? `cls:${cls.split('/')[0]}:${s.key === 'about' ? 'about' : s.title.replace(cls + '/', cls.split('/')[0] + '/')}` : `guide:${s.key}`)
   const steps = useMemo(() => (!d ? [] : cls ? clsSteps(d, put, id, api, ov, all) : parts.flatMap((p) => stepsOf(p, d, put, id, env, api)))
     .map((s) => {
       const o = ov[sid(s)]
