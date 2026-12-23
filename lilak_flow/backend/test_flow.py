@@ -480,3 +480,19 @@ assert main.expand("$MY_DATA/${PORTAL_SERVICE_KEY}/$PORTAL_SERVICE_KEY/$NOPE") =
 import json as _js
 assert "sekrit" not in _js.dumps(main.find_include(Path("/tmp"), "$PORTAL_SERVICE_KEY"))
 print("expand ok")
+
+_g = TestClient(main.app)
+# Guide text fixed in the portal: kept by step, taken back with nothing set; a bad key refused.
+assert _g.put("/api/flow/guide-edits", json={"key": "cls:AToMX:about", "say": "fixed", "title": ""}).json()["cls:AToMX:about"]["say"] == "fixed"
+assert "title" not in _g.get("/api/flow/guide-edits").json()["cls:AToMX:about"]
+assert _g.put("/api/flow/guide-edits", json={"key": "cls:AToMX:about"}).json() == {}
+assert _g.put("/api/flow/guide-edits", json={"key": "../x", "say": "x"}).status_code == 400
+assert _g.put("/api/flow/guide-edits", json={"key": "cls:X:X/Mode", "choices": "a | b|  |c"}).json()["cls:X:X/Mode"]["choices"] == ["a", "b", "c"]
+_e = _g.put("/api/flow/guide-edits", json={"key": "cls:X:X/On", "say": {"ko": "켜기", "en": "on", "xx1": "no"}, "min": "0", "max": "1.5", "core": 1,
+    "choices": [{"value": "0", "label": {"ko": "끄기", "en": "off"}}, {"value": ""}, "1"], "images": ["img/a.png"]}).json()["cls:X:X/On"]
+assert _e["say"] == {"ko": "켜기", "en": "on"} and _e["min"] == 0 and _e["max"] == 1.5 and _e["core"] is True and _e["images"] == ["img/a.png"]
+assert _e["choices"] == [{"value": "0", "label": {"ko": "끄기", "en": "off"}}, "1"]
+assert _g.put("/api/flow/guide-edits", json={"key": "cls:X:X/On", "images": ["javascript:x"]}).status_code == 400
+for _bad in ("1e999", "-1e999", "nan"):   # not a limit: a 400, never a 500 from an unwritable inf
+    assert _g.put("/api/flow/guide-edits", json={"key": "cls:X:X/On", "max": _bad}).status_code == 400, _bad
+print("guide edits ok")

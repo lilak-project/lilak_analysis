@@ -12,6 +12,7 @@ import { RackActions, RackField, RackTable, RackRow, useColumnWidths } from 'rac
 import { loadTasks, loadFile, saveFile } from './api.js'
 import { addTask } from './rows.js'
 import { setStale } from './toolstate.js'
+import { txt } from './Guide.jsx'
 
 const COLS = [
   { k: 'cls', label: 'av_tp_class', w: 230, min: 120 },
@@ -42,7 +43,7 @@ export default function TaskPane({ who, onClose }) {
     if (scope === 'reads' && !hits(c.gets)) return false
     if (scope === 'makes' && !hits(c.registers)) return false
     const s = q.trim().toLowerCase()
-    return !s || `${c.cls} ${c.brief} ${names(c.gets)} ${names(c.registers)}`.toLowerCase().includes(s)
+    return !s || `${c.cls} ${txt(c.brief)} ${names(c.gets)} ${names(c.registers)}`.toLowerCase().includes(s)
   }).sort((a, b) => (b.doc - a.doc) || a.cls.localeCompare(b.cls)), [all, q, scope])   // eslint-disable-line react-hooks/exhaustive-deps
   const add = (cls) => {
     const fn = (rows) => addTask(rows, cls)
@@ -80,7 +81,7 @@ export default function TaskPane({ who, onClose }) {
           <RackRow key={c.cls} cols={cols} cell={{
             cls: <a className="rl-mono" href={`https://lilak-project.github.io/lilak_doxygen/class${c.cls}.html`} target="_blank" rel="noreferrer" title={tr('av_tp_doc')}>{c.cls}</a>,
             kind: <span className="rl-hint">{c.kind}</span>,
-            brief: <span className="av-wrap" title={c.brief}>{c.brief || (c.doc ? '' : <span className="rl-hint">{tr('av_tp_nodoc')}</span>)}</span>,
+            brief: <span className="av-wrap" title={txt(c.brief)}>{txt(c.brief) || (c.doc ? '' : <span className="rl-hint">{tr('av_tp_nodoc')}</span>)}</span>,
             gets: <span className="rl-mono av-wrap">{names(c.gets)}</span>,
             regs: <span className="rl-mono av-wrap">{names(c.registers)}</span>,
             add: have.has(c.cls) ? <span className="rl-hint">{tr('av_tp_in')}</span>

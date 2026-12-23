@@ -463,7 +463,7 @@ button.av-inc:hover { background: var(--rk-cite-t); color: var(--rk-panel); }
 .av-runout-bad { color: #b91c1c; border-bottom: 1px solid var(--rk-line); max-height: 30%; overflow: auto; flex: 0 0 auto; }
 .av-runout-text { flex: 1; min-height: 0; overflow: auto; }
 /* A class guide: what the class is for, and each parameter's write-or-not. */
-.av-g-doc { white-space: pre-wrap; max-height: 40vh; overflow: auto; color: var(--rk-dim); font-size: var(--fs-small, 12px); line-height: 1.5; }
+.av-g-doc { white-space: pre-wrap; max-height: 40vh; overflow: auto; color: var(--rk-dim); line-height: 1.5; }   /* as large as what the step says above it */
 .av-g-use { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
 .av-guide .av-say code { font-family: var(--rk-mono); }
 
@@ -478,3 +478,22 @@ button.av-inc:hover { background: var(--rk-cite-t); color: var(--rk-panel); }
 /* The file of the editor in sight, in the home list: lit down its left edge in the service's colour. */
 .av-frow.av-here { box-shadow: inset 3px 0 0 var(--rk-brand, var(--rk-cite-t)); background: color-mix(in srgb, var(--rk-brand, var(--rk-cite-t)) 10%, transparent); }
 .av-from { max-height: 140px; }
+
+/* The guide fixed in place: edit beside a step's title, the form under it, the list of fixes. */
+.av-g-edbtn { margin-left: 8px; padding: 0 6px; font-size: 11px; font-weight: 400; }
+.av-g-fixed { margin-left: 8px; font-size: 11px; font-weight: 400; color: var(--rk-warn, #d9a23a); }
+.av-g-edit { display: grid; gap: 6px; padding: 8px; margin: 6px 0; border: 1px dashed var(--rk-line); }
+.av-g-edrow { display: grid; grid-template-columns: 6em 1fr; gap: 6px; align-items: start; }
+.av-g-edrow > span { color: var(--rk-dim); padding-top: 3px; }
+.av-g-edfoot { display: flex; gap: 6px; align-items: center; }
+.av-g-edlist { display: grid; gap: 8px; padding: 8px; border: 1px solid var(--rk-line); max-height: 40vh; overflow: auto; }
+.av-g-edli { display: grid; gap: 2px; overflow-wrap: anywhere; }
+
+.av-g-choices { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+.av-g-choices > .rl-btn { display: flex; gap: 8px; align-items: baseline; text-align: left; justify-content: flex-start; }
+.av-g-choices code { color: var(--rk-dim); font-size: 11px; }
+.av-g-def { margin-left: auto; font-size: 11px; color: var(--rk-dim); }
+.av-g-bad, .av-g-bad:focus { border-color: #b91c1c !important; background: color-mix(in srgb, #b91c1c 18%, transparent) !important; }
+.av-g-pics { display: flex; flex-wrap: wrap; gap: 8px; }
+.av-g-pics img { max-width: 100%; max-height: 40vh; border: 1px solid var(--rk-line); }
+.av-g-lang b { font-size: 10px; color: var(--rk-dim); margin-right: 4px; text-transform: uppercase; }

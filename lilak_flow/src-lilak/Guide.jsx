@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
-import { tr } from 'lilak-ui/i18n.jsx'
-import { loadFile, saveFile, checkPaths, searchCheck, fixOutDir, classDoc } from './api.js'
+import { isValidElement, useEffect, useMemo, useState } from 'react'
+import { tr, currentLang } from 'lilak-ui/i18n.jsx'
+import { loadFile, saveFile, checkPaths, searchCheck, fixOutDir, classDoc, guideEdits, saveGuideEdit } from './api.js'
 import { openBrowse } from 'racklist'
 import Icon from 'lilak-ui/icons.jsx'
 import { applyGuide, isOff, fromFile } from './rows.js'
@@ -259,48 +259,156 @@ function stepsOf(part, d, put, id, env, api) {
 
 /* A task's (or detector's) guide, `which` = `cls:<Class>`: drawn from LILAK's own description of the
  * class (meta/docs/<Class>.json, made by `lilak make_meta` from the parameters its Init declares), so it
- * follows the source. A step says what the class is for, then one per parameter: write it into this file
- * or not, and its value in the box its tag asks for ([dir] [file] [choice:a|b] [bool] [number], else text). */
+ * follows the source, with what was fixed in the portal laid over it (main.py GUIDE_EDITS). A step says
+ * what the class is for, then one per parameter: its box (or its choices) right under its name, what it
+ * means below. The guide-writing rules (both languages, choices with words, number limits) are in
+ * LILAK's own guide-writing note; every text here may be a plain string or { ko, en }. */
+
+/** A text in the page's language, or (all) every language it has, one under the other. */
+const isLang = (x) => !!x && typeof x === 'object' && !Array.isArray(x) && !isValidElement(x)
+export const txt = (x, lang = currentLang()) => (isLang(x) ? x[lang] || x.en || x.ko || '' : x || '')
+export function T({ x, all }) {
+  if (!isLang(x) || !all) return <>{txt(x)}</>
+  return <>{Object.entries(x).filter(([, v]) => v).map(([l, v]) => <div key={l} className="av-g-lang"><b>{l}</b> {v}</div>)}</>
+}
+/** Choices as [{ value, label }]: from "a|b", ["a", …] or [{ value, label }]; a bool's are true/false. */
+const choicesOf = (c) => (Array.isArray(c) ? c : String(c || '').split('|')).map((x) => (x && typeof x === 'object' ? { value: String(x.value ?? ''), label: x.label } : { value: String(x).trim() }))
+  .filter((x) => x.value !== '')
+const num = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v))
+/** Whether a value keeps inside a parameter's limits (min, max: numbers or none). */
+export const inRange = (v, min, max) => {
+  if (min == null && max == null) return true
+  const n = num(String(v).trim())
+  return n !== null && (min == null || n >= min) && (max == null || n <= max)
+}
+
 function clsDraft(rows, doc) {
   const pars = (doc.params || []).map((p) => {
     const on = rows.filter((r) => r.kind === 'parameter' && `${r.group}/${r.name}` === p.name && !isOff(r))
     const was = on.length ? String(on[0].value ?? '') : null
-    return { name: p.name, comment: p.comment || '', hint: p.hint || null, optional: p.optional !== false,
-      def: String(p.value ?? ''), was, value: was ?? String(p.value ?? ''), use: was !== null || p.optional === false }
+    return { name: p.name, comment: p.comment || '', hint: p.hint || null, optional: p.optional !== false, images: p.images || null,
+      def: String(p.value ?? ''), was, value: was ?? String(p.value ?? '') }
   })
-  return { cls: doc.class, brief: doc.brief || '', doc: doc.doc || '', pars }
+  return { cls: doc.class, brief: doc.brief || '', doc: doc.doc || '', images: doc.images || null, pars }
 }
-/** Only what the guide changed: a parameter newly written or with another value, one no longer written. */
+/** What the guide writes: a value it changed (or one it must have), never a default nobody touched. */
 export function clsChanges(d) {
-  const set = {}, off = []
+  const set = {}
   for (const p of d.pars) {
-    if (p.use && (p.was === null || p.value !== p.was)) set[p.name] = [p.value]
-    if (!p.use && p.was !== null) off.push(p.name)
+    const v = String(p.value)
+    if (p.was !== null ? v !== p.was : (v.trim() && v !== p.def) || (!p.optional && v.trim())) set[p.name] = [v]
   }
-  return { set, off }
+  return { set, off: [] }
 }
-function ParBox({ p, put, id, api }) {
+/** A parameter's box: its choices one under the other (words, the value beside), else a box for its
+ *  kind; a button for the default; red when a number leaves its limits. `o`: the portal's fixes. */
+function ParBox({ p, put, id, api, o = {}, all }) {
   const h = p.hint || {}
-  const box = h.input === 'dir' || h.input === 'file'
-    ? <Paths id={id} api={api} title={p.name} list={[p.value]} set={(v) => put({ value: v[0] })} pickInto={(i, v) => put({ value: v })} want={h.input} />
-    : h.input === 'choice' && h.choices?.length ? <Choice value={p.value} set={(v) => put({ value: v })} options={h.choices.map((c) => [c, c])} />
-      : h.input === 'bool' ? <Choice value={p.value} set={(v) => put({ value: v })} options={[['true', 'true'], ['false', 'false']]} />
-        : <input className="rl-in av-g-in" type={h.input === 'number' ? 'number' : 'text'} value={p.value} placeholder={p.def} onChange={(e) => put({ value: e.target.value })} />
+  const choices = o.choices ? choicesOf(o.choices) : h.input === 'choice' && h.choices?.length ? choicesOf(h.choices)
+    : h.input === 'bool' ? [{ value: 'true', label: { ko: '켜기 (true)', en: 'on (true)' } }, { value: 'false', label: { ko: '끄기 (false)', en: 'off (false)' } }] : null
+  const min = num(o.min ?? h.min), max = num(o.max ?? h.max)
+  const bad = !inRange(p.value, min, max)
+  const set = (value) => put({ value })
+  const box = choices ? (
+    <div className="av-g-choices">{choices.map((c) => (
+      <button key={c.value} type="button" className={`rl-btn${String(p.value) === c.value ? ' on' : ''}`} onClick={() => set(c.value)}>
+        <T x={c.label || c.value} all={all} />{c.label && <code>{c.value}</code>}{c.value === p.def && <span className="av-g-def">{tr('av_g_par_default')}</span>}</button>
+    ))}</div>
+  ) : h.input === 'dir' || h.input === 'file'
+    ? <Paths id={id} api={api} title={p.name} list={[p.value]} set={(v) => set(v[0])} pickInto={(i, v) => set(v)} want={h.input} />
+    : <input className={`rl-in av-g-in${bad ? ' av-g-bad' : ''}`} type={h.input === 'number' || min != null || max != null ? 'number' : 'text'}
+      min={min ?? undefined} max={max ?? undefined} value={p.value} placeholder={p.def} onChange={(e) => set(e.target.value)} />
   return (<>
-    <label className="av-g-use"><input type="checkbox" checked={p.use} disabled={!p.optional} onChange={(e) => put({ use: e.target.checked })} /> {tr(p.optional ? 'av_g_par_use' : 'av_g_par_required')}</label>
-    {p.use && box}
-    <div className="av-say">{tr('av_g_par_default')}: <code>{p.def || '—'}</code>{p.was !== null ? ` · ${tr('av_g_par_now')}: ${p.was || '—'}` : ''}</div>
+    {box}
+    <div className="av-g-line">
+      {!choices && <button type="button" className="rl-btn" disabled={String(p.value) === p.def} onClick={() => set(p.def)}>{tr('av_g_par_to_default')}</button>}
+      <span className="av-say">{tr('av_g_par_default')}: <code>{p.def || '—'}</code>{p.was !== null ? ` · ${tr('av_g_par_now')}: ${p.was || '—'}` : ''}
+        {(min != null || max != null) && ` · ${tr('av_g_par_range', min ?? '…', max ?? '…')}`}</span>
+    </div>
+    {bad && <div className="av-say bad">{tr('av_g_par_out', min ?? '…', max ?? '…')}</div>}
   </>)
 }
-function clsSteps(d, put, id, api) {
+function clsSteps(d, put, id, api, ov = {}, all = false) {
   const putPar = (i) => (patch) => put((x) => ({ pars: x.pars.map((q, j) => (j === i ? { ...q, ...patch } : q)) }))
-  const about = { key: 'about', part: 'about', title: d.cls, say: d.brief,
-    body: <div className="av-g-doc">{d.doc || tr('av_g_cls_nodoc')}</div>, ok: true }
-  return [about, ...d.pars.map((p, i) => ({
-    key: `p${i}`, part: p.name.split('/')[0], partLabel: p.name.split('/')[0], title: p.name, say: p.comment || '',
-    body: <ParBox p={p} put={putPar(i)} id={id} api={api} />,
-    ok: p.optional || (p.use && !!String(p.value).trim()),
-  }))]
+  const about = { key: 'about', part: 'about', title: d.cls, say: d.brief, images: d.images,
+    body: <div className="av-g-doc"><T x={ov[`cls:${d.cls}:about`]?.doc || d.doc} all={all} />{!txt(d.doc) && !ov[`cls:${d.cls}:about`]?.doc && tr('av_g_cls_nodoc')}</div>, ok: true }
+  return [about, ...d.pars.map((p, i) => {
+    const o = ov[`cls:${d.cls}:${p.name}`] || {}
+    const min = num(o.min ?? p.hint?.min), max = num(o.max ?? p.hint?.max)
+    return {
+      key: `p${i}`, part: p.name.split('/')[0], partLabel: p.name.split('/')[0], title: p.name, say: p.comment || '', below: true, images: p.images,
+      core: !!(o.core ?? p.hint?.core),
+      body: <ParBox p={p} put={putPar(i)} id={id} api={api} o={o} all={all} />,
+      ok: inRange(p.value, min, max) && (p.optional || !!String(p.value).trim()),
+    }
+  })]
+}
+
+/** A step's text fixed here, in place, in both languages: its title, what it says, a class's longer
+ *  doc, pictures, and for a parameter its choices (a line each: value | 한국어 | English) and limits.
+ *  Saved over the source's; all left empty, the step goes back to the source's. */
+const both = (x) => (isLang(x) ? x : { ko: x || '', en: x || '' })
+function GuideEdit({ sid, step, o, about, par, close }) {
+  const t = both(o?.title), s = both(o?.say), dc = both(o?.doc)
+  const [f, setF] = useState({ title_ko: o?.title ? t.ko : '', title_en: o?.title ? t.en : '', say_ko: o?.say ? s.ko : '', say_en: o?.say ? s.en : '',
+    doc_ko: o?.doc ? dc.ko : '', doc_en: o?.doc ? dc.en : '',
+    choices: (o?.choices || []).map((c) => (typeof c === 'object' ? [c.value, both(c.label).ko, both(c.label).en] : [c]).filter((x, i) => i === 0 || x).join(' | ')).join('\n'),
+    min: o?.min ?? '', max: o?.max ?? '', images: (o?.images || []).join('\n'), core: !!o?.core })
+  const [err, setErr] = useState('')
+  const pair = (k) => (f[`${k}_ko`].trim() || f[`${k}_en`].trim() ? { ko: f[`${k}_ko`], en: f[`${k}_en`] } : '')
+  const what = () => ({
+    title: pair('title'), say: pair('say'), doc: pair('doc'),
+    choices: f.choices.split('\n').map((l) => l.split('|').map((x) => x.trim())).filter((x) => x[0])
+      .map(([value, ko, en]) => (ko || en ? { value, label: { ko: ko || en, en: en || ko } } : { value })),
+    min: f.min, max: f.max, images: f.images.split('\n').map((x) => x.trim()).filter(Boolean), core: par && f.core,
+  })
+  const save = (w) => saveGuideEdit({ key: sid, ...w }).then(close).catch((e) => setErr(e.message))
+  const box = (k, label, ph = '', rows = 1) => (
+    <label className="av-g-edrow"><span>{label}</span>
+      {rows > 1 ? <textarea className="rl-in" rows={rows} value={f[k]} placeholder={ph} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+        : <input className="rl-in" value={f[k]} placeholder={ph} onChange={(e) => setF({ ...f, [k]: e.target.value })} />}</label>)
+  const lang = (k, rows) => (<>{box(`${k}_ko`, `${tr(`av_ge_${k}`)} · ko`, k === 'title' ? txt(step.srcTitle) : '', rows)}{box(`${k}_en`, `${tr(`av_ge_${k}`)} · en`, k === 'title' ? txt(step.srcTitle) : '', rows)}</>)
+  return (
+    <div className="av-g-edit">
+      {lang('title')}
+      {lang('say', 3)}
+      {about && lang('doc', 5)}
+      {par && box('choices', tr('av_ge_choices'), tr('av_ge_choices_ph'), 4)}
+      {par && <div className="av-g-edrow"><span>{tr('av_ge_range')}</span><div className="av-g-line">
+        <input className="rl-in" type="number" value={f.min} placeholder="min" onChange={(e) => setF({ ...f, min: e.target.value })} />
+        <input className="rl-in" type="number" value={f.max} placeholder="max" onChange={(e) => setF({ ...f, max: e.target.value })} /></div></div>}
+      {par && <label className="av-g-edrow"><span>{tr('av_ge_core')}</span><span><input type="checkbox" checked={f.core} onChange={(e) => setF({ ...f, core: e.target.checked })} /> {tr('av_ge_core_hint')}</span></label>}
+      {box('images', tr('av_ge_images'), tr('av_ge_images_ph'), 2)}
+      <div className="av-g-edfoot">
+        <button type="button" className="rl-btn rl-go" onClick={() => save(what())}>{tr('av_ge_save')}</button>
+        <button type="button" className="rl-btn" onClick={close}>{tr('av_ge_cancel')}</button>
+        {o && <button type="button" className="rl-btn" onClick={() => save({})}>{tr('av_ge_reset')}</button>}
+        {err && <span className="av-say bad">{err}</span>}
+      </div>
+    </div>
+  )
+}
+
+/** A step's pictures (the source's or the portal's): a link or a path the page can load. */
+export const Pics = ({ list }) => (list?.length ? <div className="av-g-pics">{list.map((u) => <img key={u} src={u} alt="" loading="lazy" />)}</div> : null)
+
+/** Every step fixed in the portal: what to carry into LILAK's source (or the board's guide) some day. */
+function GuideEditList({ ov }) {
+  const ks = Object.keys(ov).sort()
+  if (!ks.length) return <div className="av-say">{tr('av_ge_none')}</div>
+  const show = (x) => (x && typeof x === 'object' ? Object.entries(x).map(([l, v]) => `${l}: ${v}`).join(' · ') : x)
+  return (
+    <div className="av-g-edlist">{ks.map((k) => (
+      <div key={k} className="av-g-edli">
+        <code>{k}</code> <span className="av-say">{ov[k].by} · {String(ov[k].at || '').slice(0, 16).replace('T', ' ')}</span>
+        {['title', 'say', 'doc'].filter((x) => ov[k][x]).map((x) => <div key={x}><b>{tr(`av_ge_${x}`)}</b>: {show(ov[k][x])}</div>)}
+        {ov[k].choices && <div><b>{tr('av_ge_choices')}</b>: {ov[k].choices.map((c) => (typeof c === 'object' ? `${c.value}${c.label ? ` (${show(c.label)})` : ''}` : c)).join(' | ')}</div>}
+        {(ov[k].min != null || ov[k].max != null) && <div><b>{tr('av_ge_range')}</b>: {ov[k].min ?? '…'} – {ov[k].max ?? '…'}</div>}
+        {ov[k].core && <div><b>{tr('av_ge_core')}</b></div>}
+        {ov[k].images && <div><b>{tr('av_ge_images')}</b>: {ov[k].images.join(', ')}</div>}
+      </div>
+    ))}</div>
+  )
 }
 
 /** Each open guide's values and step, by `which|id`, across its pane coming and going. */
@@ -328,6 +436,16 @@ export default function Guide({ id, which, api }) {
   const setAt = (n) => { kept.set(key, { ...kept.get(key), at: n }); showAt(n) }
   const [said, setSaid] = useState('')
   const [done, setDone] = useState(false)
+  const [ov, setOv] = useState({})          // the portal's fixes, by step
+  const [editing, setEditing] = useState(false)
+  const [listing, setListing] = useState(false)
+  const [all, setAll] = useState(false)      // every language a text has, not only the page's
+  const [full, setFull] = useState(false)    // every parameter, not only the key ones (the fast track)
+  useEffect(() => {
+    const get = () => guideEdits().then(setOv).catch(() => {})
+    get(); window.addEventListener('lilak_flow:guide-edits', get)
+    return () => window.removeEventListener('lilak_flow:guide-edits', get)
+  }, [])
   const read = () => Promise.all([loadFile(id), cls ? classDoc(cls) : null])
     .then(([f, doc]) => { const rows = fromFile(f.rows || []); setD(cls ? clsDraft(rows, doc) : draftOf(rows)); setAt(0); setSaid(''); setDone(false) })
     .catch((e) => setSaid(e.message))
@@ -338,10 +456,18 @@ export default function Guide({ id, which, api }) {
     return () => window.removeEventListener('lilak_flow:guide-fresh', on)
   }, [key])   // eslint-disable-line react-hooks/exhaustive-deps
   const put = (patch) => setD((x) => ({ ...x, ...(typeof patch === 'function' ? patch(x) : patch) }))
-  const steps = useMemo(() => (!d ? [] : cls ? clsSteps(d, put, id, api) : parts.flatMap((p) => stepsOf(p, d, put, id, env, api))), [d, env])   // eslint-disable-line react-hooks/exhaustive-deps
+  const sid = (s) => (cls ? `cls:${cls}:${s.key === 'about' ? 'about' : s.title}` : `guide:${s.key}`)
+  const steps = useMemo(() => (!d ? [] : cls ? clsSteps(d, put, id, api, ov, all) : parts.flatMap((p) => stepsOf(p, d, put, id, env, api)))
+    .map((s) => {
+      const o = ov[sid(s)]
+      return { ...s, sid: sid(s), o, srcTitle: s.title, srcSay: s.say, title: o?.title || s.title, say: o?.say || s.say, images: o?.images || s.images }
+    }), [d, env, ov, all])   // eslint-disable-line react-hooks/exhaustive-deps
+  // The fast track: a class with key parameters marked shows only those (and what it is) until asked for all.
+  const hasCore = steps.some((s) => s.core)
+  const shown = cls && hasCore && !full ? steps.filter((s) => s.key === 'about' || s.core) : steps
   if (!d) return <div className="av-say">{said || tr('av_loading')}</div>
-  const step = steps[Math.min(at, steps.length - 1)]
-  const last = at >= steps.length - 1
+  const step = shown[Math.min(at, shown.length - 1)]
+  const last = at >= shown.length - 1
   // Confirm writes even into a locked file: the lock is let go for this one write and put back after
   // (once the open editor has saved it, or at once when the file was written straight).
   const confirm = () => {
@@ -371,9 +497,9 @@ export default function Guide({ id, which, api }) {
   }
   return (
     <div className="av-guide">
-      <div className="av-g-trail">{steps.map((s, i) => (
-        <button key={s.key} type="button" className={`av-g-dot${i === at ? ' on' : ''}${i < at ? ' past' : ''}${s.ok ? '' : ' bad'}`} title={s.title}
-          onClick={() => setAt(i)}>{i === 0 || steps[i - 1].part !== s.part ? <b>{s.partLabel || tr(`av_g_part_${s.part}`)}</b> : null}{i + 1}</button>
+      <div className="av-g-trail">{shown.map((s, i) => (
+        <button key={s.key} type="button" className={`av-g-dot${i === at ? ' on' : ''}${i < at ? ' past' : ''}${s.ok ? '' : ' bad'}`} title={txt(s.title)}
+          onClick={() => setAt(i)}>{i === 0 || shown[i - 1].part !== s.part ? <b>{s.partLabel || tr(`av_g_part_${s.part}`)}</b> : null}{i + 1}</button>
       ))}</div>
       {/* Back / Next / Confirm first, under the trail: they stay put whatever height the step has. */}
       <div className="av-g-foot">
@@ -382,16 +508,31 @@ export default function Guide({ id, which, api }) {
         {!last && <button type="button" className="rl-btn rl-go rl-swap" disabled={!step.ok} onClick={() => setAt(at + 1)}>{tr('av_g_next')}</button>}
         {/* Not greyed out when a step still wants filling: pressed, it goes to that step and says so. */}
         {last && <button type="button" className="rl-btn rl-go rl-swap" onClick={() => {
-          const bad = steps.findIndex((s) => !s.ok)
-          if (bad >= 0) { setAt(bad); setSaid(tr('av_g_fill', bad + 1, steps[bad].title)) } else confirm()
+          // A step still wanting filling, shown or (off the fast track) not: the full list opens on it.
+          const bad = steps.findIndex((s) => !s.ok), there = bad >= 0 ? shown.indexOf(steps[bad]) : -1
+          if (bad < 0) confirm()
+          else { if (there < 0) setFull(true); setAt(there < 0 ? bad : there); setSaid(tr('av_g_fill', (there < 0 ? bad : there) + 1, txt(steps[bad].title))) }
         }}>{tr('av_g_confirm')}</button>}
         {done && <span className="av-say ok">{tr('av_g_done')}</span>}
         {said && <span className="av-say bad">{said}</span>}
+        <span className="rl-sp" />
+        {cls && hasCore && <button type="button" className={`rl-btn${!full ? ' on' : ''}`} title={tr('av_g_fast_hint')}
+          onClick={() => { setFull(!full); setAt(0) }}>{full ? tr('av_g_fast') : tr('av_g_fast_on', shown.length - 1, steps.length - 1)}</button>}
+        <button type="button" className={`rl-btn${all ? ' on' : ''}`} title={tr('av_g_all_lang_hint')} onClick={() => setAll(!all)}>{tr('av_g_all_lang')}</button>
+        <button type="button" className={`rl-btn${listing ? ' on' : ''}`} title={tr('av_ge_list_hint')} onClick={() => setListing(!listing)}>{tr('av_ge_list', Object.keys(ov).length)}</button>
       </div>
+      {listing && <GuideEditList ov={ov} />}
       <div className="av-g-step">
-        <div className="av-g-title">{at + 1}. {step.title}</div>
-        <div className="av-g-say">{step.say}</div>
+        <div className="av-g-title">{at + 1}. <T x={step.title} all={all} />
+          {step.o && <span className="av-g-fixed" title={`${step.o.by} · ${step.o.at}`}>{tr('av_ge_fixed')}</span>}
+          <button type="button" className={`rl-btn av-g-edbtn${editing ? ' on' : ''}`} onClick={() => setEditing(!editing)}>edit</button></div>
+        {editing && <GuideEdit key={step.sid} sid={step.sid} step={step} o={step.o} about={step.key === 'about'} par={!!cls && step.key !== 'about'} close={() => setEditing(false)} />}
+        {/* A parameter: its box right under its name, what it means below; else what it is, then the body. */}
+        {!step.below && <div className="av-g-say"><T x={step.say} all={all} /></div>}
+        {!step.below && <Pics list={step.images} />}
         <div className="av-g-body" key={step.key}>{step.body}</div>
+        {step.below && step.say && <div className="av-g-say"><T x={step.say} all={all} /></div>}
+        {step.below && <Pics list={step.images} />}
       </div>
     </div>
   )

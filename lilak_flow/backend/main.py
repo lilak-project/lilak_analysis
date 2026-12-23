@@ -8,6 +8,7 @@ The graph is LILAK's own: `build_graph_model` from
 $LILAK_PATH/macros/lilak_configure_flow_editor.py.
 """
 import json
+import math
 import os
 import re
 import shlex
@@ -537,7 +538,8 @@ def tasks(_: dict = Depends(manager)) -> dict:
                     d = {}
             br = [b for b in d.get("branches") or [] if isinstance(b, dict)]
             pick = lambda a: [{"name": b.get("name") or "", "type": b.get("type") or ""} for b in br if b.get("action") == a]   # noqa: E731
-            out.append({"cls": cls, "kind": kind.rstrip("s"), "brief": str(d.get("brief") or ""), "doc": bool(d),
+            out.append({"cls": cls, "kind": kind.rstrip("s"), "brief": d.get("brief") or "",   # a string, or {ko, en} (schema 2)
+                         "doc": bool(d),
                         "gets": pick("get"), "registers": pick("register")})
     return {"classes": out}
 
@@ -585,22 +587,18 @@ def init(body: dict = Body(...), _: dict = Depends(manager)) -> dict:
     _find_root()
     _pin_nplib()
     import lilak_parameter_editor as pe
-    # ponytail: one Init at a time, since the run's environment is this process's; a per-run env if they queue up.
+    # The Init's ROOT gets a copy of this process's environment (lilak_parameter_editor.build_root_runtime_env), with
+    # `env` added and the secrets taken out. os.environ itself is never touched, so reach() and other
+    # requests see the real one meanwhile; the lock only guards the swapped builder.
+    rr = sys.modules[pe.run_root_macro_with_parameter.__module__]
     with _env_lock:
-        # The Init's ROOT starts from this process's environment (lilak_parameter_editor copies it):
-        # the secrets are taken out for its time, as a run never gets them.
-        hidden = {k: os.environ[k] for k in list(os.environ) if SECRET_RX.search(k)}
-        was = {k: os.environ.get(k) for k in env}
-        for k in hidden:
-            del os.environ[k]
-        os.environ.update(env)
+        build = rr.build_root_runtime_env
+        rr.build_root_runtime_env = lambda *a, **kw: {k: v for k, v in {**build(*a, **kw), **env}.items() if not SECRET_RX.search(k)}
         try:
             r = pe.run_root_macro_with_parameter(p.read_text(encoding="utf-8", errors="replace") + "\nlilak/print par\n",
                                                  str(p), set_print_plane=0, set_allow_run=0, dry_init=1)
         finally:
-            for k, v in was.items():
-                os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
-            os.environ.update(hidden)
+            rr.build_root_runtime_env = build
     pars = init_values(r.get("stdout", ""))
     return {"pars": pars, "returncode": r.get("returncode", 0),
             "tail": "" if pars else (r.get("stdout", "")[-3000:] + "\n" + r.get("stderr", "")[-2000:])}
@@ -1115,6 +1113,79 @@ def class_doc(cls: str, _: dict = Depends(manager)) -> dict:
     for q in d.get("params") or []:
         q["value"] = str(q.get("value") or "").replace("{lilak_path}", str(LILAK_PATH))
     return d
+
+
+# Guide text changed in the portal (a step's title, what it says, a class's longer doc), laid over what
+# LILAK's source and the board say, by step: "cls:<Class>:about", "cls:<Class>:<Group/Par>", "guide:<step>".
+# Kept apart from the source so it can be fixed at once; the list shows what to carry into the source.
+GUIDE_EDITS = DATA / "guide_edits.json"
+GUIDE_FIELDS = ("title", "say", "doc")
+_ge_lock = threading.Lock()
+
+
+def guide_edits() -> dict:
+    try:
+        return json.loads(GUIDE_EDITS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+@app.get("/api/flow/guide-edits")
+def get_guide_edits(_: dict = Depends(manager)) -> dict:
+    return guide_edits()
+
+
+@app.put("/api/flow/guide-edits")
+def put_guide_edit(body: dict = Body(...), me: dict = Depends(manager)) -> dict:
+    """{key, title?, say?, doc?, choices?, min?, max?, images?, core?}: those set (empty ones left out); none at all takes the step back to the source's."""
+    key = str(body.get("key") or "")
+    if not re.fullmatch(r"(cls:[A-Za-z_][A-Za-z0-9_]{0,80}:[^\s]{1,200}|guide:[A-Za-z0-9_.:-]{1,80})", key):
+        raise HTTPException(400, say("가이드 단계 이름이 아닙니다.", "Not a guide step."))
+    def text(v):   # a string, or { lang: string } (both languages written, the page shows its own)
+        if isinstance(v, dict):
+            v = {str(k)[:5]: str(x)[:8000] for k, x in v.items() if re.fullmatch(r"[a-z]{2}", str(k)) and str(x or "").strip()}
+            return v or None
+        return str(v)[:8000] if str(v or "").strip() else None
+    got = {f: t for f in GUIDE_FIELDS if (t := text(body.get(f))) is not None}
+    # Choices to pick one from by a click (a parameter's step): "a|b|c", or a list of values or of
+    # { value, label } with the label in words (both languages) when the value is a number or a code.
+    ch = body.get("choices")
+    out = []
+    for x in (ch if isinstance(ch, list) else str(ch or "").split("|"))[:50]:
+        if isinstance(x, dict):
+            v = str(x.get("value") or "").strip()[:200]
+            if v:
+                out.append({"value": v, **({"label": lab} if (lab := text(x.get("label"))) else {})})
+        elif str(x).strip():
+            out.append(str(x).strip()[:200])
+    if out:
+        got["choices"] = out
+    for k in ("min", "max"):   # a number's limits
+        try:
+            if str(body.get(k, "")).strip() != "":
+                got[k] = float(body[k]) if "." in str(body[k]) or "e" in str(body[k]).lower() else int(body[k])
+                if not math.isfinite(got[k]):
+                    raise ValueError
+        except (ValueError, OverflowError):
+            raise HTTPException(400, say(f"{k}는 숫자여야 합니다.", f"{k} must be a number."))
+    imgs = [str(x).strip()[:500] for x in (body.get("images") or []) if str(x).strip()][:10]
+    if any(re.match(r"\s*(javascript|data):", x, re.I) for x in imgs):
+        raise HTTPException(400, say("그림은 링크나 경로만 됩니다.", "A picture is a link or a path."))
+    if imgs:
+        got["images"] = imgs
+    if body.get("core"):   # a key parameter: on the guide's fast track
+        got["core"] = True
+    with _ge_lock:
+        all_ = guide_edits()
+        if got:
+            all_[key] = {**got, "by": me.get("email") or me.get("username") or "", "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        else:
+            all_.pop(key, None)
+        GUIDE_EDITS.parent.mkdir(parents=True, exist_ok=True)
+        tmp = GUIDE_EDITS.with_name(f".{GUIDE_EDITS.name}.tmp")
+        tmp.write_text(json.dumps(all_, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, GUIDE_EDITS)
+    return all_
 
 
 @app.get("/api/flow/exec/{rid}")

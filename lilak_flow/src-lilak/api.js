@@ -32,6 +32,16 @@ export const classDoc = (cls) => {
   if (!docs.has(cls)) docs.set(cls, ask(`classdoc/${encodeURIComponent(cls)}`).then((r) => r.body).catch((e) => { docs.delete(cls); throw e }))
   return docs.get(cls)
 }
+/** Guide text fixed in the portal, by step (see main.py GUIDE_EDITS). Kept per page; a save gives the new whole. */
+let edits = null
+export const guideEdits = () => (edits ||= ask('guide-edits').then((r) => r.body).catch((e) => { edits = null; throw e }))
+export async function saveGuideEdit(what) {
+  const { status, body } = await ask('guide-edits', { method: 'PUT', body: JSON.stringify(what) })
+  if (status >= 400) throw new Error(body?.detail || String(status))
+  edits = Promise.resolve(body)
+  window.dispatchEvent(new CustomEvent('lilak_flow:guide-edits'))
+  return body
+}
 export const loadFile = async (id) => (await ask(`file?id=${encodeURIComponent(id)}`)).body
 /** { file } saved, or { conflict, file } with the file as it is on disk now. */
 export async function saveFile(id, version, what) {

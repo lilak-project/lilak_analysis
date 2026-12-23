@@ -375,6 +375,16 @@ export default function ParamEdit({ flow, ctx, patch, fieldCtx }) {
             </div>
           )) : seen.map(line)}
           {!rows.length && <div className="av-say">{tr('av_empty')}</div>}
+          {/* A picked task (or detector) with no parameters at all: still its group, saying so. */}
+          {scope?.cls && !seen.length && !ghosts.length && (
+            <div className="av-pgroup">
+              <div className="av-row av-band open"><span /><span className="av-no" /><span className="av-sq av-hd" />
+                <span className="av-title">{scope.cls}</span>
+                {docOf(scope.cls) && <a className="av-doc" href={docOf(scope.cls)} target="_blank" rel="noreferrer">doc ↗</a>}
+                <span className="av-tag">0</span></div>
+              <div className="av-say">{tr('av_no_pars')}</div>
+            </div>
+          )}
           {/* In the group view a group's own sit under it; those of a group the file has none of, here. */}
           {(view === 'group' ? ghosts.filter((x) => !grouped(seen).some((g) => g.name === x.group)) : ghosts).map(ghost)}
           </>}
