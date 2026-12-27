@@ -2,7 +2,7 @@ import { runBlock } from './layout.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { load, save } from 'racklist'
 import { tr } from 'lilak-ui/i18n.jsx'
-import { loadGraph, loadFile, saveFile, findInclude } from './api.js'
+import { loadGraph, loadFile, saveFile, findInclude, envJson } from './api.js'
 import FlowMap from './FlowMap.jsx'
 import RunLog from './RunLog.jsx'
 import RunPanel from './RunPanel.jsx'
@@ -27,16 +27,28 @@ export default function FlowView({ flow, api }) {
   const [got, setGot] = useState(null)
   const id = flow?.id
   const scope = useScope(id)
+  // The board's e{…} values (the Environment variables card): the graph is drawn with them, so the
+  // input, the output and the run's number on the cards are the run's that Init and Run will do.
+  const envKey = envJson(useEnv(id))
+  const envNow = useRef(envKey)
+  envNow.current = envKey
   const load = useCallback((fresh = false, quiet = false) => {
     if (!id) return undefined
     let live = true
     if (!quiet) setGot(null)
-    loadGraph(id, fresh, quiet).then((model) => { setInit(id, model.init); return { model } })
+    loadGraph(id, fresh, quiet, JSON.parse(envNow.current)).then((model) => { setInit(id, model.init); return { model } })
       .then((d) => live && setGot(d))
       .catch((e) => live && setGot({ error: e.message }))
     return () => { live = false }
   }, [id])
   useEffect(() => load(), [load])
+  // A value typed there: drawn again once the typing stops, the board staying as it is meanwhile.
+  const envFirst = useRef(true)
+  useEffect(() => {
+    if (envFirst.current) { envFirst.current = false; return undefined }
+    const t = setTimeout(() => load(false, true), 700)
+    return () => clearTimeout(t)
+  }, [envKey])   // eslint-disable-line react-hooks/exhaustive-deps
   // A run here ended: the board's files as they are now (its output is there), without redrawing.
   useEffect(() => {
     const on = (e) => { if (e.detail?.id === id) load(false, true) }

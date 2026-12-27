@@ -8,11 +8,13 @@ The graph is LILAK's own: `build_graph_model` from
 $LILAK_PATH/macros/lilak_configure_flow_editor.py.
 """
 import json
+from contextlib import contextmanager
 import math
 import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -576,29 +578,42 @@ def init_values(stdout: str) -> list:
     return [[k, v.strip()] for k, _, v in (line.strip().partition(" ") for line in m.group(1).splitlines()) if k]
 
 
+def clean_env(raw) -> dict:
+    """The e{…} values a page sends (its Environment variables card): names only, no empty ones, no secrets."""
+    return {str(k): str(v) for k, v in (raw if isinstance(raw, dict) else {}).items()
+            if re.fullmatch(r"[A-Za-z_]\w*", str(k)) and str(v) and not SECRET_RX.search(str(k))}
+
+
+@contextmanager
+def root_env(env: dict | None = None):
+    """While inside, the ROOT that lilak_parameter_editor starts (an Init, a graph) gets a copy of this
+    process's environment with `env` added and the secrets taken out. os.environ itself is never touched,
+    so reach() and other requests see the real one meanwhile; the lock only guards the swapped builder."""
+    import lilak_parameter_editor as pe
+    rr = sys.modules[pe.run_root_macro_with_parameter.__module__]
+    extra = dict(env or {})
+    with _env_lock:
+        build = rr.build_root_runtime_env
+        rr.build_root_runtime_env = lambda *a, **kw: {k: v for k, v in {**build(*a, **kw), **extra}.items() if not SECRET_RX.search(k)}
+        try:
+            yield
+        finally:
+            rr.build_root_runtime_env = build
+
+
 @app.post("/api/flow/init")
 def init(body: dict = Body(...), _: dict = Depends(manager)) -> dict:
     """The file's parameters as LILAK holds them after Init (a dry one: no output, no log kept),
     includes read, references and conditions applied. `env` sets e{…} for this run only."""
     p = item_path(body.get("id"))
-    env = {k: str(v) for k, v in (body.get("env") or {}).items()
-           if re.fullmatch(r"[A-Za-z_]\w*", k) and str(v) and not SECRET_RX.search(k)}
+    env = clean_env(body.get("env"))
     _lilak()
     _find_root()
     _pin_nplib()
     import lilak_parameter_editor as pe
-    # The Init's ROOT gets a copy of this process's environment (lilak_parameter_editor.build_root_runtime_env), with
-    # `env` added and the secrets taken out. os.environ itself is never touched, so reach() and other
-    # requests see the real one meanwhile; the lock only guards the swapped builder.
-    rr = sys.modules[pe.run_root_macro_with_parameter.__module__]
-    with _env_lock:
-        build = rr.build_root_runtime_env
-        rr.build_root_runtime_env = lambda *a, **kw: {k: v for k, v in {**build(*a, **kw), **env}.items() if not SECRET_RX.search(k)}
-        try:
-            r = pe.run_root_macro_with_parameter(p.read_text(encoding="utf-8", errors="replace") + "\nlilak/print par\n",
-                                                 str(p), set_print_plane=0, set_allow_run=0, dry_init=1)
-        finally:
-            rr.build_root_runtime_env = build
+    with root_env(env):
+        r = pe.run_root_macro_with_parameter(p.read_text(encoding="utf-8", errors="replace") + "\nlilak/print par\n",
+                                             str(p), set_print_plane=0, set_allow_run=0, dry_init=1)
     pars = init_values(r.get("stdout", ""))
     return {"pars": pars, "returncode": r.get("returncode", 0),
             "tail": "" if pars else (r.get("stdout", "")[-3000:] + "\n" + r.get("stderr", "")[-2000:])}
@@ -711,19 +726,35 @@ def graph_key(p: Path) -> tuple:
 
 
 @app.get("/api/flow/graph")
-def graph(id: str, fresh: bool = False, _: dict = Depends(manager)) -> dict:
+def graph(id: str, fresh: bool = False, env: str = "", _: dict = Depends(manager)) -> dict:
     """LILAK's graph of one file. It runs ROOT, so a manager's, like any host read.
-    Kept (graph_key) unless `fresh`."""
+    `env`: the page's e{…} values (JSON), so the input and output it shows are that run's.
+    Kept (graph_key, per env) unless `fresh`."""
+    try:
+        e = clean_env(json.loads(env)) if env else {}
+    except ValueError:
+        raise HTTPException(400, say("env는 JSON이어야 합니다.", "env must be JSON."))
+    out = drawn(id, e, fresh)
+    return {**out, "files": checked(out.get("files"))}
+
+
+_latest: dict = {}   # id → the graph drawn last for it (with whatever e{…} the page had then)
+
+
+def drawn(id: str, env: dict | None = None, fresh: bool = False) -> dict:
+    """The file's graph with these e{…} values: the kept one, or drawn now."""
+    env = env or {}
     p = item_path(id)
     key = graph_key(p)
-    if not fresh and _graphs.get(id, (None,))[0] == key:
-        return {**_graphs[id][1], "files": checked(_graphs[id][1].get("files"))}
-    out = _draw(p)
-    _graphs.pop(id, None)
-    _graphs[id] = (key, out)
-    while len(_graphs) > GRAPHS_KEPT:
-        _graphs.pop(next(iter(_graphs)))
-    return {**out, "files": checked(out.get("files"))}
+    slot = (id, tuple(sorted(env.items())))
+    if fresh or _graphs.get(slot, (None,))[0] != key:
+        out = _draw(p, env)
+        _graphs.pop(slot, None)
+        _graphs[slot] = (key, out)
+        while len(_graphs) > GRAPHS_KEPT:
+            _graphs.pop(next(iter(_graphs)))
+    _latest[id] = _graphs[slot][1]
+    return _graphs[slot][1]
 
 
 def checked(files: dict | None) -> dict | None:
@@ -742,14 +773,15 @@ def checked(files: dict | None) -> dict | None:
     return out
 
 
-def _draw(p: Path) -> dict:
+def _draw(p: Path, env: dict | None = None) -> dict:
     mod = _lilak()
     _find_root()
     _pin_nplib()
     try:
         # `lilak/print par` after the dry Init: the values as LILAK holds them (e{…}, {refs} resolved).
-        model = mod.build_graph_model(p.read_text(encoding="utf-8", errors="replace") + "\nlilak/print par\n",
-                                      path_hint=str(p), source_kind="parameter")
+        with root_env(env):
+            model = mod.build_graph_model(p.read_text(encoding="utf-8", errors="replace") + "\nlilak/print par\n",
+                                          path_hint=str(p), source_kind="parameter")
     except Exception as e:
         raise HTTPException(422, say(f"그래프 생성 실패: {e}", f"Drawing the graph failed: {e}"))
     out = {k: model.get(k) for k in MODEL_KEYS}
@@ -785,7 +817,70 @@ def _draw(p: Path) -> dict:
 # and follows it to the end. jobrun/lilak_run.py makes the command (root in a login
 # shell, from the file's folder), as it did for the jobboard recipes.
 RUNNER = Path(__file__).resolve().parent.parent / "jobrun" / "lilak_run.py"
+# Or as a Kubernetes job (2026-12-27; only where the server sets LILAK_K8S_NAMESPACE): jobrun/lilak_k8s.py, called the same way, its log on
+# stdout. It runs in its own session, so a restart of this service leaves it (and the job) going; the
+# run's .k8s.json lets the next start find it again (_reattach).
+K8S_RUNNER = RUNNER.with_name("lilak_k8s.py")
+K8S_NS = os.environ.get("LILAK_K8S_NAMESPACE", "")   # unset: no Kubernetes choice (the default)
+K8S_END_RX = re.compile(r"^\[k8s\] end (-?\d+)$", re.M)
+K8S_JOB_RX = re.compile(r"^\[k8s\] (?:job|attached to job) ([a-z0-9-]+) in ", re.M)
+CPU_RX, MEM_RX = re.compile(r"\d{1,3}(\.\d{1,3})?|\d{1,6}m"), re.compile(r"\d{1,6}(Mi|Gi)")
 _runs: dict = {}
+_k8s_ok: list = []
+
+
+def k8s_ok() -> bool:
+    """This server may make jobs in K8S_NS (set, kubectl there, and it says yes): asked once."""
+    if not _k8s_ok:
+        ok = False
+        if K8S_NS and shutil.which("kubectl"):
+            try:
+                r = subprocess.run(["kubectl", "-n", K8S_NS, "auth", "can-i", "create", "jobs"], capture_output=True, text=True, timeout=10, env=run_env())
+                ok = r.stdout.strip() == "yes"
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+        _k8s_ok.append(ok)
+    return _k8s_ok[0]
+
+
+def _alive(pid: int) -> bool:
+    """pid runs and is a lilak_k8s.py (a pid reused by another program is not it)."""
+    try:
+        os.kill(pid, 0)
+    except (OSError, TypeError):
+        return False
+    r = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True)
+    return K8S_RUNNER.name in r.stdout
+
+
+class K8sRun:
+    """A run's r["proc"] for a k8s job: poll() and terminate() as a Popen's, its end read from the log
+    (the follower's "[k8s] end N"), so one found again after a restart answers the same."""
+    def __init__(self, log: Path, pid: int, proc=None):
+        self.log, self.pid, self.proc = log, pid, proc
+
+    def _text(self) -> str:
+        return self.log.read_text(errors="replace") if self.log.exists() else ""
+
+    def poll(self):
+        m = K8S_END_RX.findall(self._text()[-4000:])
+        if m:
+            return int(m[-1])
+        if self.proc is not None:
+            if self.proc.poll() is not None:       # refused before a job was made (a bad value, kubectl)
+                return self.proc.returncode or 1
+            return None
+        return None if _alive(self.pid) else 1
+
+    def terminate(self):
+        if _alive(self.pid):
+            os.killpg(self.pid, signal.SIGINT)       # it deletes the job and writes its end (SIGTERM, a portal restart, would leave the job)
+            return
+        m = K8S_JOB_RX.search(self._text())
+        if m:
+            subprocess.run(["kubectl", "-n", K8S_NS, "delete", "job", m.group(1), "--wait=false"], capture_output=True, env=run_env())
+        with self.log.open("a") as f:
+            f.write("\n[k8s] stopped, job deleted\n[k8s] end 130\n")
 # Lines that mean the Init or run went wrong though root ended 0 (LILAK's own messages, ROOT's errors).
 BAD_RX = re.compile(r"^.*(?:\bError\b|\bERROR\b|[Ff]ailed|does not exist|Segmentation|\*\*\* Break).*$", re.M)
 
@@ -809,7 +904,7 @@ def unapproved(files: dict | None) -> str:
 
 
 @app.post("/api/flow/exec")
-def exec_start(body: dict = Body(...), _: dict = Depends(manager)) -> dict:
+def exec_start(body: dict = Body(...), me: dict = Depends(manager)) -> dict:
     p, mode = item_path(body.get("id")), str(body.get("mode") or "")
     if mode not in ("init", "run"):
         raise HTTPException(400, say("init이나 run만 됩니다.", "Only init or run."))
@@ -818,7 +913,8 @@ def exec_start(body: dict = Body(...), _: dict = Depends(manager)) -> dict:
             raise HTTPException(409, say("이 파일은 이미 돌고 있습니다.", "This file is running already."))
     # The folders it reads and writes, the portal's yes for each (asked now, not when the board opens).
     item = str(body.get("id"))
-    files = checked(((_graphs.get(item) or (None, None))[1] or _draw(p)).get("files"))
+    env = clean_env(body.get("env"))     # the page's e{…} values: the run reads these
+    files = checked(drawn(item, env).get("files"))
     bad = unapproved(files)
     if bad:
         raise HTTPException(403, say(f"이 경로는 포털에서 승인되지 않았습니다: {bad} — 매니저가 계정 메뉴의 '바깥 경로'에서 승인하면 실행할 수 있습니다.",
@@ -828,12 +924,78 @@ def exec_start(body: dict = Body(...), _: dict = Depends(manager)) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     log = out / f"{rid}.log"
     # LILAK opens (and so empties) the output already in Init: kept aside for either.
-    backup = backup_output(str(body.get("id")))
+    backup = backup_output(str(body.get("id")), env)
     _find_root()
-    proc = subprocess.Popen([sys.executable, str(RUNNER), str(p), mode], stdout=log.open("w"), stderr=subprocess.STDOUT,
-                            stdin=subprocess.DEVNULL, env={**run_env(), "LILAK_PATH": str(LILAK_PATH), "LILAK_RUN_ROOTS": os.pathsep.join(str(b) for k, b in ROOTS.items() if k != "lilak")})
+    run_on = body.get("on") or {}
+    if run_on.get("where") == "k8s":
+        cpu, mem = str(run_on.get("cpu") or "1"), str(run_on.get("memory") or "4Gi")
+        if not k8s_ok():
+            raise HTTPException(400, say("이 서버에서는 쿠버네티스로 보낼 수 없습니다.", "This server cannot send to Kubernetes."))
+        if not CPU_RX.fullmatch(cpu) or not MEM_RX.fullmatch(mem):
+            raise HTTPException(400, say("CPU는 1이나 500m, 메모리는 4Gi나 512Mi처럼 씁니다.", "CPU is like 1 or 500m, memory like 4Gi or 512Mi."))
+        output = (files.get("output") or {})
+        notes = {"lilak/user": me.get("username") or "", "lilak/program": "LILAK",
+                 "lilak/output": output.get("full") or output.get("path") or "",
+                 "lilak/input": "\n".join(i.get("full") or i.get("path") or "" for i in files.get("inputs") or []), "lilak/env": json.dumps(env, ensure_ascii=False)}
+        cmd = [sys.executable, str(K8S_RUNNER), str(p), mode, "--cpu", cpu, "--memory", mem,
+               "--label", "lilak/from=lilak-flow", "--label", f"lilak/flow-run={rid}",
+               *[x for k, v in env.items() for x in ("--env", f"{k}={v}")], *[x for k, v in notes.items() if v for x in ("--note", f"{k}={v}")]]
+        proc = subprocess.Popen(cmd, stdout=log.open("w"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=run_env(), start_new_session=True)
+        (out / f"{rid}.k8s.json").write_text(json.dumps({"id": body.get("id"), "mode": mode, "pid": proc.pid, "backup": backup}))
+        _runs[rid] = {"id": body.get("id"), "mode": mode, "log": log, "proc": K8sRun(log, proc.pid, proc), "start": datetime.now(timezone.utc), "backup": backup}
+        return {"rid": rid, "backup": backup}
+    proc = subprocess.Popen([sys.executable, str(RUNNER), str(p), mode], stdout=log.open("w"), stderr=subprocess.STDOUT, start_new_session=True,
+                            stdin=subprocess.DEVNULL, env={**run_env(), **env, "LILAK_PATH": str(LILAK_PATH), "LILAK_RUN_ROOTS": os.pathsep.join(str(b) for k, b in ROOTS.items() if k != "lilak")})
     _runs[rid] = {"id": body.get("id"), "mode": mode, "log": log, "proc": proc, "start": datetime.now(timezone.utc), "backup": backup}
     return {"rid": rid, "backup": backup}
+
+
+@app.post("/api/flow/exec/{rid}/stop")
+def exec_stop(rid: str, _: dict = Depends(manager)) -> dict:
+    """Stop a run: here its whole process group (root with it), a k8s one's job deleted too."""
+    r = _runs.get(rid)
+    if not r:
+        raise HTTPException(404, say("모르는 실행입니다.", "Unknown run."))
+    if r["proc"].poll() is None:
+        if isinstance(r["proc"], K8sRun):
+            r["proc"].terminate()
+        else:
+            try:
+                os.killpg(r["proc"].pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+    return {"ok": True}
+
+
+@app.get("/api/flow/k8s")
+def k8s_info(_: dict = Depends(manager)) -> dict:
+    """Whether a run may go to Kubernetes here (the page shows the choice only then)."""
+    return {"ok": k8s_ok(), "namespace": K8S_NS if k8s_ok() else ""}
+
+
+def _reattach() -> None:
+    """At start: the k8s runs not over yet, back in _runs. A follower still going (its own session) is
+    kept; a gone one is started again on the job (`--attach`, the log appended: the pod's log comes again)."""
+    # ponytail: a re-followed run's log repeats the pod's lines from its start; --since-time if that matters
+    for j in (DATA / "runs").glob("*.k8s.json") if (DATA / "runs").is_dir() else []:
+        rid, log = j.name.split(".")[0], j.with_name(j.name.split(".")[0] + ".log")
+        try:
+            rec = json.loads(j.read_text())
+        except (OSError, ValueError):
+            continue
+        if not RID_RX.match(rid) or not log.is_file() or K8S_END_RX.search(log.read_text(errors="replace")[-4000:]):
+            continue
+        pid, proc = rec.get("pid"), None
+        if not _alive(pid):
+            m = K8S_JOB_RX.search(log.read_text(errors="replace"))
+            if not m:
+                continue
+            proc = subprocess.Popen([sys.executable, str(K8S_RUNNER), "--attach", m.group(1)], stdout=log.open("a"), stderr=subprocess.STDOUT,
+                                    stdin=subprocess.DEVNULL, env=run_env(), start_new_session=True)
+            pid = proc.pid
+            j.write_text(json.dumps({**rec, "pid": pid}))
+        _runs[rid] = {"id": rec.get("id"), "mode": rec.get("mode"), "log": log, "proc": K8sRun(log, pid, proc),
+                      "start": datetime.strptime(rid[:15], "%Y%m%d-%H%M%S").astimezone(timezone.utc), "backup": rec.get("backup") or ""}
 
 
 def put_back(r: dict) -> None:
@@ -901,7 +1063,7 @@ browse_kit.mount_browse(app, DOC, ROOTS_WHY)
 def out_dir(body: dict = Body(...), _: dict = Depends(manager)) -> dict:
     """The output's folder, missing: {id, make: true} makes it, {id, link: <folder>} puts a link
     there to a folder that is (both in the allowed folders, roots()). The run's files as they are after."""
-    files = checked((_graphs.get(str(body.get("id")), (None, {}))[1] or {}).get("files")) or {}
+    files = checked((_latest.get(str(body.get("id"))) or {}).get("files")) or {}
     # The guide names the folder itself (as the file will say it, relative to the file's folder).
     d = str(_near(str(body["id"]), str(body["path"]))) if body.get("path") else (files.get("outdir") or {}).get("path")
     if not d:
@@ -1014,9 +1176,11 @@ def out_pars(out: str, _: dict = Depends(manager)) -> dict:
     return {"pars": _outpars[key]}
 
 
-def backup_output(item_id: str) -> str:
+def backup_output(item_id: str, env: dict | None = None) -> str:
     """Before a Run writes over its output: the one there is renamed name.bak-<when>.root beside it."""
-    files = checked((_graphs.get(item_id, (None, {}))[1] or {}).get("files")) or {}
+    # the graph exec_start just drew with the run's e{…} (or the one drawn last for the file)
+    kept = (_graphs.get((item_id, tuple(sorted((env or {}).items()))), (None, None))[1]) or _latest.get(item_id) or {}
+    files = checked(kept.get("files")) or {}
     o = files.get("output") or {}
     p = Path(o.get("full") or "")
     if not o.get("exists") or p.suffix != ".root" or not p.is_file():
@@ -1195,6 +1359,11 @@ def exec_state(rid: str, _: dict = Depends(manager)) -> dict:
         raise HTTPException(404, say("모르는 실행입니다 (서비스가 다시 시작되었을 수 있습니다).", "Unknown run (the service may have restarted)."))
     return run_state(r)
 
+
+try:
+    _reattach()
+except Exception as e:      # a start never fails over it
+    print(f"lilak_flow: reattach k8s runs: {e}", file=sys.stderr)
 
 # Must stay last: the catch-all would shadow /api/*.
 mount_spa(app, DIST, name="lilak_flow")

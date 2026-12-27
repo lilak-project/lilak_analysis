@@ -215,7 +215,7 @@ import tempfile as _tf
 import shutil
 _d = Path(_tf.mkdtemp())
 (_d / "o.root").write_text("x")
-main._graphs["t:o.mac"] = (None, {"files": {"inputs": [], "output": {"path": "o.root", "full": str(_d / "o.root"), "exists": True}}})
+main._latest["t:o.mac"] = {"files": {"inputs": [], "output": {"path": "o.root", "full": str(_d / "o.root"), "exists": True}}}
 _b = main.backup_output("t:o.mac")
 assert _b and Path(_b).read_text() == "x" and not (_d / "o.root").exists() and Path(_b).name.startswith("o.bak-"), _b
 assert main.backup_output("t:o.mac") == "", "nothing left to keep"
@@ -241,22 +241,22 @@ assert _TC(main.app).put("/api/browse/places", json={"roots": [str(Path.home())]
 import fastapi as _fa
 _h = Path(_tf.mkdtemp(dir=Path.home()))
 try:
-    main._graphs["t:m.mac"] = (None, {"files": {"inputs": [], "output": {"path": "a/o.root", "full": str(_h / "a/o.root")}}})
+    main._latest["t:m.mac"] = {"files": {"inputs": [], "output": {"path": "a/o.root", "full": str(_h / "a/o.root")}}}
     assert main.out_dir({"id": "t:m.mac", "make": True}, {})["outdir"]["exists"] and (_h / "a").is_dir()
     (_h / "real").mkdir()
-    main._graphs["t:l.mac"] = (None, {"files": {"inputs": [], "output": {"path": "b/o.root", "full": str(_h / "b/o.root")}}})
+    main._latest["t:l.mac"] = {"files": {"inputs": [], "output": {"path": "b/o.root", "full": str(_h / "b/o.root")}}}
     assert main.out_dir({"id": "t:l.mac", "link": str(_h / "real")}, {})["outdir"]["exists"] and (_h / "b").is_symlink()
     for bad in ({"id": "t:m.mac", "make": True}, {"id": "t:x.mac", "make": True}):
         try:
             main.out_dir(bad, {}); raise AssertionError(bad)
         except _fa.HTTPException:
             pass
-    main._graphs["t:o.mac"] = (None, {"files": {"inputs": [], "output": {"path": "/tmp/zz/o.root", "full": "/private/tmp/lilak_flow_nope/o.root"}}})
+    main._latest["t:o.mac"] = {"files": {"inputs": [], "output": {"path": "/tmp/zz/o.root", "full": "/private/tmp/lilak_flow_nope/o.root"}}}
     try:
         main.out_dir({"id": "t:o.mac", "make": True}, {}); raise AssertionError("outside the roots")
     except _fa.HTTPException as e:
         assert e.status_code == 403
-    main._graphs["t:k.mac"] = (None, {"files": {"inputs": [], "output": {"path": "c/o.root", "full": str(_h / "c/o.root")}}})
+    main._latest["t:k.mac"] = {"files": {"inputs": [], "output": {"path": "c/o.root", "full": str(_h / "c/o.root")}}}
     try:
         main.out_dir({"id": "t:k.mac", "link": "/private/tmp"}, {}); raise AssertionError("link outside home")
     except _fa.HTTPException as e:
@@ -496,3 +496,54 @@ assert _g.put("/api/flow/guide-edits", json={"key": "cls:X:X/On", "images": ["ja
 for _bad in ("1e999", "-1e999", "nan"):   # not a limit: a 400, never a 500 from an unwritable inf
     assert _g.put("/api/flow/guide-edits", json={"key": "cls:X:X/On", "max": _bad}).status_code == 400, _bad
 print("guide edits ok")
+
+# The page's e{…} (RUN 492) reach the graph, so its input and output are that run's; each env its own kept graph.
+assert main.clean_env({"RUN": 492, "": "x", "a-b": "1", "EMPTY": "", "PORTAL_SECRET_KEY": "s"}) == {"RUN": "492"}
+assert main.clean_env("nope") == {}
+_was_draw, _was_item, _was_key = main._draw, main.item_path, main.graph_key
+_seen = []
+main._draw = lambda p, env=None: (_seen.append(dict(env or {})), {"files": {"run": (env or {}).get("RUN", "40")}})[1]
+main.item_path, main.graph_key = (lambda i: Path("x.mac")), (lambda p: ("k",))
+try:
+    assert main.drawn("t:e.mac", {"RUN": "492"})["files"]["run"] == "492"
+    assert main.drawn("t:e.mac", {})["files"]["run"] == "40"
+    assert main.drawn("t:e.mac", {"RUN": "492"})["files"]["run"] == "492" and len(_seen) == 2, "kept per env"
+    assert main._latest["t:e.mac"]["files"]["run"] == "492"
+finally:
+    main._draw, main.item_path, main.graph_key = _was_draw, _was_item, _was_key
+print("env graph ok")
+
+# A k8s run's end comes from its log ("[k8s] end N"), so one found again after a restart answers the same;
+# a follower gone without one is picked up again on its job (--attach), one over is left alone.
+_d = Path(os.environ["LILAK_FLOW_DATA_DIR"]) / "runs"
+_d.mkdir(parents=True, exist_ok=True)
+_log = _d / "20261227-101010-abcdef.log"
+_log.write_text('$ [k8s ns-example cpu 1 memory 4Gi] run_lilak.C("/data/a.mac",0,1)\n[k8s] job lilak-a-x1 in ns-example (/data/a.mac)\nExecute Event 9\n')
+if not main.K8S_NS:                 # off unless the server sets LILAK_K8S_NAMESPACE, kubectl or not
+    assert main.k8s_ok() is False and main.k8s_info({})["ok"] is False
+_k = main.K8sRun(_log, 999999)
+assert _k.poll() == 1, "follower gone, no end: failed"
+_log.write_text(_log.read_text() + "[k8s] Completed, exit code 0\n[k8s] end 0\n")
+assert _k.poll() == 0
+(_d / "20261227-101010-abcdef.k8s.json").write_text('{"id": "t:a.mac", "mode": "run", "pid": 999999}')
+_log2 = _d / "20261227-111111-abcdef.log"
+_log2.write_text('$ x\n[k8s] job lilak-b-x2 in ns-example (/data/b.mac)\n')
+(_d / "20261227-111111-abcdef.k8s.json").write_text('{"id": "t:b.mac", "mode": "init", "pid": 999999}')
+_pop = []
+class _P:
+    pid = 4242
+    def poll(self): return None
+_was_popen = main.subprocess.Popen
+main.subprocess.Popen = lambda cmd, **kw: (_pop.append(cmd), _P())[1]
+try:
+    main._runs.clear()
+    main._reattach()
+finally:
+    main.subprocess.Popen = _was_popen
+assert list(main._runs) == ["20261227-111111-abcdef"], main._runs
+assert _pop == [[sys.executable, str(main.K8S_RUNNER), "--attach", "lilak-b-x2"]], _pop
+assert main._runs["20261227-111111-abcdef"]["mode"] == "init" and main._runs["20261227-111111-abcdef"]["proc"].poll() is None
+assert main.run_info("20261227-101010-abcdef")["path"] == "/data/a.mac"
+main._runs.clear()
+assert main.CPU_RX.fullmatch("500m") and main.CPU_RX.fullmatch("2") and not main.CPU_RX.fullmatch("1;x") and not main.MEM_RX.fullmatch("4G")
+print("k8s ok")

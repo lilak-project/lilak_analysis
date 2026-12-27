@@ -60,15 +60,20 @@ export const convert = async (what) => (await ask('convert', { method: 'POST', b
  *  asking LILAK again (which re-reads the file and, with an input file, opens it in ROOT).
  *  `fresh` asks again — the reload button, or after a save. */
 const graphs = new Map()
-/** `again`: ask the server once more (its kept graph, with the files as they are now), not this page's copy. */
-export function loadGraph(id, fresh = false, again = false) {
-  if (fresh || again || !graphs.has(id)) {
-    const p = ask(`graph?id=${encodeURIComponent(id)}${fresh ? '&fresh=1' : ''}`).then((r) => r.body)
-    graphs.set(id, p)
-    p.catch(() => graphs.delete(id))              // a failure is asked again next time
+/** `again`: ask the server once more (its kept graph, with the files as they are now), not this page's copy.
+ *  `env`: the board's e{…} values (RUN …): the input and output shown are that run's; one graph per env. */
+export function loadGraph(id, fresh = false, again = false, env = {}) {
+  const e = envJson(env)
+  const k = `${id}\0${e}`
+  if (fresh || again || !graphs.has(k)) {
+    const p = ask(`graph?id=${encodeURIComponent(id)}${fresh ? '&fresh=1' : ''}${e !== '{}' ? `&env=${encodeURIComponent(e)}` : ''}`).then((r) => r.body)
+    graphs.set(k, p)
+    p.catch(() => graphs.delete(k))              // a failure is asked again next time
   }
-  return graphs.get(id)
+  return graphs.get(k)
 }
+/** The e{…} values that are set, in one order: {} when none. */
+export const envJson = (env) => JSON.stringify(Object.fromEntries(Object.entries(env || {}).filter(([, v]) => v !== '' && v != null).sort()))
 
 /** Where a `<` line's file is: { state: found|missing|unknown|empty, path?, id? (openable) }. Asked once per value. */
 const includes = new Map()
@@ -80,12 +85,18 @@ export function findInclude(id, value) {
 
 /** A job on jobboard, as the person at the screen: jobrun checks the recipe, the file and the project. */
 /** Init or run the file here, in the background: { rid }; then its state until done. */
-export const execStart = async (id, mode) => {
-  const { status, body } = await ask('exec', { method: 'POST', body: JSON.stringify({ id, mode }) })
+// `on`: where it runs, { where: 'here' | 'k8s', cpu, memory } (k8s only where k8sInfo says ok).
+export const execStart = async (id, mode, env = {}, on = {}) => {
+  const { status, body } = await ask('exec', { method: 'POST', body: JSON.stringify({ id, mode, env: JSON.parse(envJson(env)), on }) })
   if (status === 409) throw new Error(body.detail || '409')
   return body
 }
 export const execState = async (rid) => (await ask(`exec/${rid}`)).body
+/** Stop run `rid` (a k8s one's job is deleted too). */
+export const execStop = async (rid) => (await ask(`exec/${rid}/stop`, { method: 'POST' })).body
+let k8s = null
+/** { ok, namespace }: may a run go to Kubernetes here (asked once a page). */
+export const k8sInfo = () => (k8s ||= ask('k8s').then((r) => r.body || { ok: false }, () => ({ ok: false })))
 /** Every Init and Run done here, the last first; one with the end of its output. */
 export const listRuns = async () => (await ask('runs')).body
 export const getRun = async (rid) => (await ask(`runs/${rid}`)).body
