@@ -3,10 +3,12 @@ import { tr, currentLang } from 'lilak-ui/i18n.jsx'
 import { loadFile, saveFile, checkPaths, searchCheck, fixOutDir, classDoc, guideEdits, saveGuideEdit } from './api.js'
 import { openBrowse } from 'racklist'
 import Icon from 'lilak-ui/icons.jsx'
+import { IC_ROW } from 'racklist/iconsize.js'
 import { applyGuide, isOff, fromFile } from './rows.js'
 import { withEnv } from './layout.js'
 import { useEnv, useLocked, toggleLock, isLocked, setStale } from './toolstate.js'
 import { bytes } from './FileInfo.jsx'
+import { RackX, Ico, iconed } from 'racklist/iconbutton.jsx'
 
 /**
  * The guide: a file's run, its input and its output set one box at a time, each step saying what
@@ -89,8 +91,8 @@ function Paths({ id, list, set, pickInto, want, many, api, title }) {
     {list.map((p, i) => (
       <div key={i} className="av-g-line">
         <input className="rl-in av-g-in" value={p} placeholder={want === 'dir' ? '/path/to/folder' : '/path/to/file.root'} onChange={(e) => put(i, e.target.value)} />
-        <button type="button" className="rl-btn" disabled={!api?.openEdit} onClick={(e) => browse(i, e.currentTarget)}><Icon name="folder" size={13} /> {tr('av_g_browse')}</button>
-        {many && list.length > 1 && <button type="button" className="rl-btn" onClick={() => set(list.filter((_, j) => j !== i))}>✕</button>}
+        <button type="button" className="rl-btn" disabled={!api?.openEdit} onClick={(e) => browse(i, e.currentTarget)}><Icon name="folder" size={IC_ROW} /> {tr('av_g_browse')}</button>
+        {many && list.length > 1 && <RackX onClick={() => set(list.filter((_, j) => j !== i))} />}
       </div>
     ))}
     {many && <button type="button" className="rl-btn" onClick={() => set([...list, ''])}>+ {tr(want === 'dir' ? 'av_g_add_path' : 'av_g_add_file')}</button>}
@@ -140,11 +142,11 @@ function SearchCheck({ id, d, env, put }) {
   return (<>
     {/* The folders looked in, each there or not. */}
     <div className="av-g-files">{got.dirs.map((x) => (
-      <div key={x.path} className={x.exists ? '' : 'bad'}>{x.exists ? '⌕' : '✗'} {x.path}{x.exists ? '' : ` · ${tr('av_dir_none')}`}</div>
+      <div key={x.path} className={x.exists ? '' : 'bad'}><Ico name={x.exists ? 'search' : 'x'} />{' '}{x.path}{x.exists ? '' : ` · ${tr('av_dir_none')}`}</div>
     ))}</div>
-    <div className={`av-say ${n ? 'ok' : 'bad'}`}>{n ? tr('av_g_found', n, runs.length) : tr('av_g_found_none')}</div>
+    <div className={`av-say ${n ? 'ok' : 'bad'}`}>{iconed(n ? tr('av_g_found', n, runs.length) : tr('av_g_found_none'))}</div>
     <div className="av-g-files">{Object.entries(got.runs).slice(0, 50).flatMap(([r, fs]) => (fs.length ? fs : [null]).map((f, i) => (
-      <div key={`${r}${i}`} className={f ? '' : 'bad'}>{`run ${r}: `}{f || tr('av_g_found_none')}</div>
+      <div key={`${r}${i}`} className={f ? '' : 'bad'}>{`run ${r}: `}{f || iconed(tr('av_g_found_none'))}</div>
     )))}</div>
     {d.recursive && n > 0 && <div className="av-say">{tr('av_g_rec_check')}</div>}
     {moved && <div className="av-g-deeper"><div className="av-say">{tr('av_g_deeper_rec', moved.at, moved.n)}</div></div>}
@@ -157,7 +159,7 @@ function FileCheck({ id, files }) {
   if (!got || got.busy) return <div className="av-say">{tr('av_g_checking')}</div>
   if (got.error) return <div className="av-say bad">{got.error}</div>
   return (<>
-    {got.files.map((f) => <div key={f.path} className={`av-say ${f.exists ? 'ok' : 'bad'}`}>{f.exists ? '✓' : '✗'} {f.full}{f.exists ? ` · ${bytes(f.size)}` : ` · ${tr('av_file_none')}`}</div>)}
+    {got.files.map((f) => <div key={f.path} className={`av-say ${f.exists ? 'ok' : 'bad'}`}><Ico name={f.exists ? 'check' : 'x'} />{' '}{f.full}{f.exists ? ` · ${bytes(f.size)}` : ` · ${tr('av_file_none')}`}</div>)}
     <button type="button" className="rl-btn" onClick={again}>{tr('av_g_check_again')}</button>
   </>)
 }
@@ -171,7 +173,7 @@ function OutDirCheck({ id, path }) {
   if (got.error) return <div className="av-say bad">{got.error}</div>
   const dir = got.dirs[0]
   return (<>
-    <div className={`av-say ${dir.exists ? 'ok' : 'bad'}`}>{dir.exists ? '✓' : '✗'} {dir.full} · {dir.exists ? tr('av_dir_ok') : tr('av_dir_none')}</div>
+    <div className={`av-say ${dir.exists ? 'ok' : 'bad'}`}><Ico name={dir.exists ? 'check' : 'x'} />{' '}{dir.full} · {dir.exists ? tr('av_dir_ok') : tr('av_dir_none')}</div>
     {!dir.exists && (<>
       <div className="av-say">{tr('av_g_outdir_what')}</div>
       <div className="av-g-line">
@@ -503,9 +505,9 @@ export default function Guide({ id, which, api }) {
       ))}</div>
       {/* Back / Next / Confirm first, under the trail: they stay put whatever height the step has. */}
       <div className="av-g-foot">
-        <button type="button" className="rl-btn" disabled={at === 0} onClick={() => setAt(at - 1)}>{tr('av_g_back')}</button>
+        <button type="button" className="rl-btn" disabled={at === 0} onClick={() => setAt(at - 1)}>{iconed(tr('av_g_back'))}</button>
         {/* Next, or on the last step Confirm in its place: Back never moves, nothing stands after them. */}
-        {!last && <button type="button" className="rl-btn rl-go rl-swap" disabled={!step.ok} onClick={() => setAt(at + 1)}>{tr('av_g_next')}</button>}
+        {!last && <button type="button" className="rl-btn rl-go rl-swap" disabled={!step.ok} onClick={() => setAt(at + 1)}>{iconed(tr('av_g_next'))}</button>}
         {/* Not greyed out when a step still wants filling: pressed, it goes to that step and says so. */}
         {last && <button type="button" className="rl-btn rl-go rl-swap" onClick={() => {
           // A step still wanting filling, shown or (off the fast track) not: the full list opens on it.
@@ -525,7 +527,7 @@ export default function Guide({ id, which, api }) {
       <div className="av-g-step">
         <div className="av-g-title">{at + 1}. <T x={step.title} all={all} />
           {step.o && <span className="av-g-fixed" title={`${step.o.by} · ${step.o.at}`}>{tr('av_ge_fixed')}</span>}
-          <button type="button" className={`rl-btn av-g-edbtn${editing ? ' on' : ''}`} onClick={() => setEditing(!editing)}>edit</button></div>
+          <button type="button" className={`rl-btn av-g-edbtn${editing ? ' on' : ''}`} onClick={() => setEditing(!editing)}>Edit</button></div>
         {editing && <GuideEdit key={step.sid} sid={step.sid} step={step} o={step.o} about={step.key === 'about'} par={!!cls && step.key !== 'about'} close={() => setEditing(false)} />}
         {/* A parameter: its box right under its name, what it means below; else what it is, then the body. */}
         {!step.below && <div className="av-g-say"><T x={step.say} all={all} /></div>}

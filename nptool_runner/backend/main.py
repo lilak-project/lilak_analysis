@@ -35,7 +35,7 @@ ENV_SCRIPTS = [p for p in (os.environ.get("NPTOOL_ENV").split(":") if os.environ
 DEPTH = 3                                  # how deep under the projects root a project may sit
 EDITABLE = ("detector", "reaction")
 MAX_TEXT = 2_000_000
-KEPT = ("tags", "note")
+KEPT = ("tags", "note", "linked")
 
 PROJECTS_WHY = "nptool 프로젝트 폴더: 실행 스크립트 읽기·실행, 검출기·반응 파일 고치기, 런 기록 읽기"
 ENV_WHY = "nptool·Geant4 환경 스크립트: 실행 전에 불러오기"
@@ -176,7 +176,7 @@ mount_lang(app)
 def items() -> dict:
     doc = DOC.read()
     kept = {r.get("id"): r for r in doc.get("kept") or []}
-    scripts = [{**s, **{k: kept.get(s["id"], {}).get(k) or ([] if k == "tags" else "") for k in KEPT}} for s in scan()]
+    scripts = [{**s, **{k: kept.get(s["id"], {}).get(k) or ("" if k == "note" else []) for k in KEPT}} for s in scan()]
     return {"scripts": scripts, "settings": doc.get("settings") or {}, "version": doc.get("version"),
             "root": str(PROJECTS)}
 
@@ -197,8 +197,12 @@ def put_items(body: dict = Body(...), me: dict = Depends(manager)):
     for s in body.get("scripts") or []:
         if not isinstance(s, dict) or s.get("id") not in known:
             continue
-        rec = {"id": s["id"], "tags": [str(t) for t in s.get("tags") or []], "note": str(s.get("note") or "")}
-        if rec["tags"] or rec["note"]:
+        rec = {"id": s["id"], "tags": [str(t) for t in s.get("tags") or []], "note": str(s.get("note") or ""),
+               # links to other services' records (racklist linked.js); a page from before them sends none: kept
+               "linked": [{k: str(l.get(k) or "") for k in ("svc", "proj", "id", "label")}
+                          for l in s.get("linked", (kept.get(s["id"]) or {}).get("linked")) or []
+                          if isinstance(l, dict) and l.get("svc") and l.get("id")]}
+        if rec["tags"] or rec["note"] or rec["linked"]:
             kept[rec["id"]] = rec
         else:
             kept.pop(rec["id"], None)

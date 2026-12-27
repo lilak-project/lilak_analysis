@@ -4,6 +4,7 @@ import { tr } from 'lilak-ui/i18n.jsx'
 import { load, save } from 'racklist'
 import { knownPlaces, HIDDEN, loadItems, loadFile, saveFile, newFile, fixOutDir } from './api.js'
 import { tossText, tossPlace, kindOf, withInput, searchOf, TEMPLATE } from './tosstext.js'
+import { Ico } from 'racklist/iconbutton.jsx'
 
 // Roots that are a project of their own (the rest of a project is under lilak's tree).
 const OWN_ROOT = new Set(['workspace', 'nptool_runner'])
@@ -84,7 +85,7 @@ function Form({ title, preset, withTemplate, toss, onDone }) {
               <span className="av-flist-in av-from">
                 {!favs ? <span className="av-sub">{tr('av_loading')}</span> : !froms.length ? <span className="av-sub">{tr('av_new_nofav')}</span>
                   : froms.map((id) => (
-                    <button key={id} type="button" className={`av-fitem${id === from ? ' on' : ''}`} title={id} onClick={() => setFrom(id)}>★ {id.split(':').pop()}</button>
+                    <button key={id} type="button" className={`av-fitem${id === from ? ' on' : ''}`} title={id} onClick={() => setFrom(id)}><Ico name="star" weight="fill" /> {id.split(':').pop()}</button>
                   ))}
               </span>
             </span>

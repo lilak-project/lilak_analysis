@@ -78,6 +78,14 @@ assert now["lilak:tebat/macros/reco.mac"]["tags"] == ["tebat"] and now["lilak:te
 assert len(main.DOC.read()["kept"]) == 1, "an id that is no file is not kept"
 assert put([{"id": "lilak:macros/base.mac", "note": "late"}], doc["version"]).status_code == 409
 assert (root / "tebat/macros/reco.mac").read_text() == before
+# Links to other services' records: kept alone too, kept through a save that says nothing of them, taken off.
+B = "lilak:macros/base.mac"
+link = {"svc": "note", "proj": "n", "id": "a b", "label": "A"}
+ver = lambda: c.get("/api/flow/items").json()["version"]   # noqa: E731
+linked = lambda r: {f["id"]: f for f in r.json()["flows"]}[B]["linked"]   # noqa: E731
+assert linked(put([{"id": B, "linked": [{**link, "x": 1}, "no", {"svc": "note"}]}], ver())) == [link]
+assert linked(put([{"id": B, "tags": []}], ver())) == [link]
+assert linked(put([{"id": B, "linked": []}], ver())) == [] and len(main.DOC.read()["kept"]) == 1
 
 # Editing a file: saved through LILAK's writer, the old text kept, a stale save refused.
 ID = "lilak:tebat/macros/only.mac"

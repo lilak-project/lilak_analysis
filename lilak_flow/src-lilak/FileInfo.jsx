@@ -3,6 +3,7 @@ import { tr } from 'lilak-ui/i18n.jsx'
 import { loadRunHeader, loadOutPars, fixOutDir } from './api.js'
 import { useInit } from './toolstate.js'
 import { differ } from './layout.js'
+import { Ico } from 'racklist/iconbutton.jsx'
 
 export const bytes = (n) => (n == null ? '' : n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`)
 const when = (t) => (t ? new Date(t * 1000).toLocaleString() : '')
@@ -10,7 +11,7 @@ const when = (t) => (t ? new Date(t * 1000).toLocaleString() : '')
 function One({ f }) {
   return (
     <div className="av-row av-finfo">
-      <span className={`av-fok ${f.exists ? 'ok' : 'bad'}`}>{f.exists ? '✓' : '✗'}</span>
+      <span className={`av-fok ${f.exists ? 'ok' : 'bad'}`}><Ico name={f.exists ? 'check' : 'x'} /></span>
       <span className="av-in av-fpath" title={f.full || f.path}>{f.full || f.path}</span>
       <span className="av-fsz">{f.exists ? bytes(f.size) : tr('av_file_none')}</span>
       <span className="av-ftm">{when(f.mtime)}</span>
@@ -79,7 +80,7 @@ function OutDir({ id, dir, done }) {
     catch (e) { setSaid(e.message) }
   }
   return (<>
-    <div className="av-row av-finfo"><span className={`av-fok ${dir.exists ? 'ok' : 'bad'}`}>{dir.exists ? '✓' : '✗'}</span>
+    <div className="av-row av-finfo"><span className={`av-fok ${dir.exists ? 'ok' : 'bad'}`}><Ico name={dir.exists ? 'check' : 'x'} /></span>
       <span className="av-in av-fpath">{dir.path}/</span><span className="av-fsz">{dir.exists ? tr('av_dir_ok') : tr('av_dir_none')}</span></div>
     {!dir.exists && (
       <div className="av-row av-finfo av-fix">
@@ -109,7 +110,7 @@ export default function FileInfo({ id, label, role, files }) {
         {f.search && (<>
           <Head>{tr('av_file_search', f.search.tag, f.search.run)}</Head>
           {(f.search.dirs || f.search.paths.map((p) => ({ path: p, exists: true }))).map((d) => (
-            <div key={d.path} className="av-row av-finfo"><span className={`av-fok ${d.exists ? '' : 'bad'}`} title={d.exists ? '' : tr('av_dir_none')}>{d.exists ? '⌕' : '✗'}</span>
+            <div key={d.path} className="av-row av-finfo"><span className={`av-fok ${d.exists ? '' : 'bad'}`} title={d.exists ? '' : tr('av_dir_none')}><Ico name={d.exists ? 'search' : 'x'} /></span>
               <span className="av-in av-fpath">{d.path}</span>{!d.exists && <span className="av-fsz">{tr('av_dir_none')}</span>}</div>
           ))}
           {(f.search.files || f.search.found.map((p) => ({ path: p, exists: true }))).map((x) => <One key={x.path} f={x} />)}

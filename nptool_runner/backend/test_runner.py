@@ -188,6 +188,11 @@ assert c.get("/api/np/config", params={"project": "../x", "run": 1}).status_code
 assert len(c.get("/api/np/execs").json()) == 5
 # A starred run record is kept in settings, and only a project folder that is one.
 v = c.get("/api/np/items").json()["version"]
+link = {"svc": "note", "proj": "n", "id": "a b", "label": "A"}
+for sent, kept_ in (({"linked": [{**link, "x": 1}]}, [link]), ({"tags": []}, [link]), ({"linked": []}, [])):
+    d = c.put("/api/np/items", json={"version": v, "scripts": [{"id": f["id"], **sent}]}).json()
+    assert next(s for s in d["scripts"] if s["id"] == f["id"])["linked"] == kept_, (sent, kept_)
+    v = d["version"]
 d = c.put("/api/np/items", json={"version": v, "scripts": [], "record_favs": ["set/demo", "../etc", "nope"]}).json()
 assert d["settings"]["record_favs"] == ["set/demo"], d["settings"]
 print("ledger ok")

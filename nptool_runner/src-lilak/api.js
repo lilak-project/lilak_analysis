@@ -15,7 +15,7 @@ const q = (o) => Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v)
 export const loadItems = async () => (await ask('items')).body
 /** Only what the page may change goes back: a script's tags and note, and the starred run records. */
 export async function saveItems(next, doc) {
-  const scripts = (next.scripts || []).map((s) => ({ id: s.id, tags: s.tags || [], note: s.note || '' }))
+  const scripts = (next.scripts || []).map((s) => ({ id: s.id, tags: s.tags || [], note: s.note || '', linked: s.linked }))
   const { status, body } = await ask('items', { method: 'PUT', body: JSON.stringify({ version: doc.version, scripts, record_favs: next.settings?.record_favs || [] }) })
   return status === 409 ? { conflict: true, doc: body } : { doc: body }
 }

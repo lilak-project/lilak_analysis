@@ -6,9 +6,10 @@
  */
 import './strings.js'
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import { RackTable, RackRow, RackStar, RackField, RackActions, useColumnWidths, press } from 'racklist'
+import { RackTable, RackRow, RackStar, RackField, RackActions, useColumnWidths, press, IconButton, Ico } from 'racklist'
 import { tr } from 'lilak-ui/i18n.jsx'
 import Icon from 'lilak-ui/icons.jsx'
+import { IC_ROW } from 'racklist/iconsize.js'
 import { listRuns, runConfig } from './api.js'
 import { ViewerOff, SendLilak, fmtSize } from './ScriptView.jsx'
 import { openConfig, lastRuns } from './RunsView.jsx'
@@ -75,7 +76,7 @@ export function LedgerList({ api, favOnly }) {
             onContextMenu={(e) => { e.preventDefault(); openLedger(api, l.project) }}
             cell={{ fav: <RackStar on={favs.has(l.project)} onToggle={() => starRecord(api, l.project, !favs.has(l.project))} />,
               num: i + 1,
-              name: <span className="av-dname" title={tsvOf(l.project)}><Icon name="file" size={15} /> {tsvOf(l.project).split('/').pop()}
+              name: <span className="av-dname" title={tsvOf(l.project)}><Icon name="file" size={IC_ROW} /> {tsvOf(l.project).split('/').pop()}
                 <span className="av-file-path">{l.project}/</span></span>,
               labels: l.labels, runs: l.runs.length,
               state: <span className="np-st">{tr('np_lg_state', l.ok, l.bad)}</span>, last: when(l.last) }} />
@@ -179,17 +180,12 @@ export function LedgerView({ who, api }) {
   return (
     <div className="rl-edit">
       <RackActions onClose={() => api.closeEdit(edId(project))}
-        extra={<button type="button" className="rl-btn" {...press(look)}>{tr('np_runs_again')}</button>}
-        box={(
-          <div className="rl-box-line">
-            <RackStar on={fav} onToggle={() => starRecord(api, project, !fav)} />
-            <span className="rl-hint">{tr(fav ? 'rk_fav_remove' : 'rk_fav_add')}</span>
-          </div>
-        )} />
+        extra={<IconButton icon="arrow-clockwise" title={tr('np_runs_again')} {...press(look)} />}
+        box={<RackStar on={fav} onToggle={() => starRecord(api, project, !fav)} />} />
       <div className="rl-rec">
         <RackField label={tr('np_lg_file')} tone={TONE}>
           {/* The star is the toolbox's, as every rack record's (and the list's). */}
-          <span className="rl-mono np-recline">{fav ? '★ ' : ''}{tsvOf(project)}</span>
+          <span className="rl-mono np-recline">{fav ? <><Ico name="star" weight="fill" />{' '}</> : null}{tsvOf(project)}</span>
         </RackField>
         <RackField label={tr('np_lg_runs')} tone={TONE}>
           {runs ? <span>{tr('np_lg_head', runs.length, labels.length)} · <span className="np-st">{tr('np_lg_state', ok, bad)}</span></span>

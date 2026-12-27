@@ -36,7 +36,7 @@ export default function RunsView({ api }) {
   const going = (runs || []).some((r) => r.state === 'running')
   useEffect(() => {
     if (!going) return undefined
-    const t = setInterval(look, 3000)
+    const t = setInterval(() => document.hidden || look(), 3000)
     return () => clearInterval(t)
   }, [going, look])
   const { drag, sized } = useColumnWidths('lilak_flow.runs.cols', COLS)
@@ -74,11 +74,11 @@ export function RunOut({ rid, api }) {
   useLayoutEffect(() => { if (box.current && atEnd.current) box.current.scrollTop = box.current.scrollHeight }, [r?.tail])
   useEffect(() => {
     let live = true, t
-    const look = () => getRun(rid).then((x) => {
+    const look = () => (document.hidden ? (t = setTimeout(look, 2000)) : getRun(rid).then((x) => {
       if (!live) return
       setR(x); setErr('')
       if (x.state === 'running') t = setTimeout(look, 2000)
-    }, (e) => live && setErr(e.message))
+    }, (e) => live && setErr(e.message)))
     look()
     return () => { live = false; clearTimeout(t) }
   }, [rid])

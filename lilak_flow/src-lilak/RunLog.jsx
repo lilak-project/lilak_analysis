@@ -159,7 +159,7 @@ export default function RunLog({ id, path, block = '', exists = false, onAsk, pa
         </>
       )}
       <button type="button" className="rl-btn" disabled={!said?.pset} title={said?.pset ? tr('av_pars_open') : tr('av_pars_none')}
-        onClick={() => openRec?.(said.pset, `parameters · ${name}`)}>parameters</button>
+        onClick={() => openRec?.(said.pset, `parameters · ${name}`)}>Parameters</button>
     </>
   )
 }

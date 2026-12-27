@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './flowmap.css'
+import KitIcon from 'lilak-ui/icons.jsx'
+import { IC } from 'racklist/iconsize.js'
 import { tr } from 'lilak-ui/i18n.jsx'
 import { flowLayout, portRows, classOf, subText, actsOf, actRows, slotOf, statOf, heightOf, fileTip, fileBad, fileOk } from './layout.js'
 import { bytes } from './FileInfo.jsx'
-import { linkProject, openInService } from 'racklist'
+import { linkProject, openInService, iconed } from 'racklist'
 
 /** The portal's data viewer on this file, on this screen (the portal switches to it; its linked
  *  project, or its default one): a run with a detector in its Event mode, in that detector's viewer
@@ -41,7 +43,7 @@ function Acts({ node, act }) {
     add: () => btn('add', b(tr('av_act_add'), '+'), () => act.tasks?.()),
     // A branch: the tasks that read it or make it, from LILAK's metadata, in the list beside.
     tasks: () => btn('tasks', b(tr('av_act_tasks'), 'tasks'), () => act.tasks?.(node.data.branch_name || node.data.label, node.data.branch_class_name || '')),
-    drop: () => btn('drop', sure === 'drop' ? b(tr('av_act_drop_sure'), '?') : b(tr('av_act_drop'), '✕'), () => (sure === 'drop' ? act.drop?.(cls) : setSure('drop')), sure === 'drop' ? ' bad' : ''),
+    drop: () => btn('drop', sure === 'drop' ? b(tr('av_act_drop_sure'), '?') : b(tr('av_act_drop'), <KitIcon name="x" size={IC} />), () => (sure === 'drop' ? act.drop?.(cls) : setSure('drop')), sure === 'drop' ? ' bad' : ''),
     init: () => btn('init', b(tr('av_act_init'), 'Init'), () => act.init?.()),
     // An output already there: a first press asks (it is kept aside, then written anew).
     exec: () => btn('exec', sure === 'run' ? b(tr('av_over_sure'), '?') : b('Run', 'Run'), () => (act.exists && sure !== 'run' ? (setSure('run'), act.showOut?.()) : (setSure(false), act.exec?.('run'))),
@@ -90,8 +92,8 @@ function outStat(f) {
   return { text: tr('av_out_made', at, bytes(o.size)), cls: 'ok' }
 }
 
-const Stat = ({ text, cls, head }) => (head ? <span className={`av-stat av-hstat ${cls}`} title={text}>{text}</span>
-  : <div className={`av-row av-sub av-stat ${cls}`} title={text}>{text}</div>)
+const Stat = ({ text, cls, head }) => (head ? <span className={`av-stat av-hstat ${cls}`} title={text}>{iconed(text)}</span>
+  : <div className={`av-row av-sub av-stat ${cls}`} title={text}>{iconed(text)}</div>)
 
 /** One card: a head row, then a row each for the subtitle and the ports. */
 function Card({ node, on, pick, act }) {
@@ -106,7 +108,7 @@ function Card({ node, on, pick, act }) {
         {role === 'run' && data.picked && <Stat {...runStat(act.ran, act.stale)} head />}
       </div>
       {data.picked && actsOf(role, data).length ? <Acts node={node} act={act} />
-        : subText(role, data) && <div className={`av-row av-sub${classOf(role, data) && role !== 'run' ? ' av-cls' : ''}${fileOk(role, data.files) ? ' av-good' : ''}`} title={fileTip(role, data.files) || subText(role, data)}>{subText(role, data)}</div>}
+        : subText(role, data) && <div className={`av-row av-sub${classOf(role, data) && role !== 'run' ? ' av-cls' : ''}${fileOk(role, data.files) ? ' av-good' : ''}`} title={fileTip(role, data.files) || subText(role, data)}>{iconed(subText(role, data))}</div>}
       {/* The rest of the card's slot stays as blank rows, so picking it does not change its size. */}
       {/* The run's state takes the last of them while not picked (picked, it sits in the head). */}
       {((n) => Array.from({ length: n }, (_, i) =>

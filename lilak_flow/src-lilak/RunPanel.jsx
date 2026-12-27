@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { load, save } from 'racklist'
 import { tr } from 'lilak-ui/i18n.jsx'
+import { Ico } from 'racklist/iconbutton.jsx'
 
 const plain = (s) => String(s || '').replace(/\x1b\[[0-9;]*m/g, '')
 const tone = (l) => (/error>|\bError\b|[Ff]ailed|does not exist/.test(l) ? 'bad' : /warn>/.test(l) ? 'warn' : '')
@@ -33,7 +34,7 @@ export default function RunPanel({ run, open, setOpen }) {
     <div className="rl-out av-runpanel">
       <div className="av-runhead">
         <button type="button" className={`rl-outhead${open ? ' on' : ''}`} onClick={() => setOpen(!open)} aria-expanded={open}>
-          <i className="rl-caret">{open ? '▾' : '▸'}</i>
+          <Ico name={open ? 'caret-down' : 'caret-right'} className="rl-caret" />
           <span>{tr('av_panel')}</span>
           <span className={`rl-hint${st?.done && !st.ok ? ' av-bad' : ''}`}>{state}</span>
         </button>

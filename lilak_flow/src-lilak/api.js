@@ -21,7 +21,7 @@ export async function loadItems() {
 
 /** Only what the page may change about a file goes back: its tags and its note. */
 export async function saveItems(next, doc) {
-  const flows = (next.flows || []).map((f) => ({ id: f.id, tags: f.tags || [], note: f.note || '' }))
+  const flows = (next.flows || []).map((f) => ({ id: f.id, tags: f.tags || [], note: f.note || '', linked: f.linked }))
   const { status, body } = await ask('items', { method: 'PUT', body: JSON.stringify({ version: doc.version, flows }) })
   return status === 409 ? { conflict: true, doc: body } : { doc: body }
 }

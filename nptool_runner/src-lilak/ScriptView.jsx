@@ -6,7 +6,8 @@
 import './strings.js'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { tr } from 'lilak-ui/i18n.jsx'
-import { press } from 'racklist'
+import Select from 'lilak-ui/components/Select.jsx'
+import { press, IconButton } from 'racklist'
 import { edCtx } from './edctx.js'
 import { sendToLilak } from './toss.js'
 import { loadInput, saveInput, startRun, runState, stopRun, listExecs, listRuns } from './api.js'
@@ -57,7 +58,7 @@ export function SendLilak({ r, always = false }) {
   if (!ok && !always) return null
   return <button type="button" className="rl-btn np-send" disabled={!ok} title={tr(ok ? 'np_send_hint' : 'np_send_off')} {...press(() => sendToLilak(r))}>{tr('np_send')}</button>
 }
-export const ViewerOff = () => <button type="button" className="rl-btn" disabled title={tr('np_viewer_off')}>{tr('np_open_viewer')}</button>
+export const ViewerOff = () => <IconButton icon="squares-four" service="data_viewer" title={tr('np_viewer_off')} disabled />
 export const fmtSize = (n) => (n == null ? '' : n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.ceil(n / 1e3)} kB`)
 const base = (p) => String(p || '').split('/').pop()
 /** A run's files, from its ledger line: what went in (detector, reaction), what came out (and its size). */
@@ -76,34 +77,6 @@ export function Status({ st }) {
     : <span className="np-st bad">{tr('np_done_bad', st.returncode)}</span>
 }
 
-/** One of a few, from a menu drawn in the page (as note's mode): no `<select>`, whose closing ate the next click. */
-export function MenuPick({ value, items, onPick, label, off, show = (k) => k }) {
-  const [open, setOpen] = useState(false)
-  const box = useRef(null)
-  useEffect(() => {
-    if (!open) return undefined
-    const shut = () => setOpen(false)
-    const away = (e) => { if (!box.current?.contains(e.target)) shut() }
-    document.addEventListener('pointerdown', away, true)
-    window.addEventListener('blur', shut)
-    return () => { document.removeEventListener('pointerdown', away, true); window.removeEventListener('blur', shut) }
-  }, [open])
-  return (
-    <span className="np-pick" ref={box} onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false) }}>
-      <button type="button" className="rl-in np-pick-btn" disabled={off} aria-haspopup="listbox" aria-expanded={open} aria-label={label}
-        title={label} {...press(() => setOpen(!open))}>{show(value)} ▾</button>
-      {open ? (
-        <span className="np-pick-menu" role="listbox" aria-label={label}>
-          {items.map(([k, hint]) => (
-            <button key={k} type="button" role="option" aria-selected={k === value} title={hint}
-              className={`rl-btn${k === value ? ' on' : ''}`} {...press(() => { setOpen(false); if (k !== value) onPick(k) })}>{show(k)}</button>
-          ))}
-        </span>
-      ) : null}
-    </span>
-  )
-}
-
 /** In the editor's top bar: mode, events, seed, Run (stop while it runs). */
 export function RunBar({ s }) {
   const { st, mode } = useRun(s.id)
@@ -115,17 +88,20 @@ export function RunBar({ s }) {
   const go = () => startRun({ id: s.id, mode: m.mode, events, seed }).then((r) => follow(s.id, r.rid), (e) => put(s.id, { say: e.message }))
   return (
     <span className="np-acts">
-      <MenuPick value={m.mode} label={tr('np_mode')} off={going || (s.modes || []).length < 2} onPick={(k) => put(s.id, { mode: k })}
-        items={(s.modes || []).map((x) => [x.mode, tr(`np_mode_${x.mode}`)])} />
+      <Select className="rl-in" steady title={tr('np_mode')} aria-label={tr('np_mode')} value={m.mode} disabled={going || (s.modes || []).length < 2}
+        onChange={(e) => put(s.id, { mode: e.target.value })}>
+        {(s.modes || []).map((x) => <option key={x.mode} value={x.mode} title={tr(`np_mode_${x.mode}`)}>{x.mode}</option>)}
+      </Select>
       <input className="rl-in np-num" inputMode="numeric" value={events} placeholder={m.events ?? ''} title={tr('np_events')} aria-label={tr('np_events')}
         onChange={(e) => setEvents(e.target.value.replace(/\D/g, ''))} disabled={going || !m.runnable} />
       <input className="rl-in np-num" inputMode="numeric" value={seed} placeholder={tr('np_seed')} title={tr('np_seed')} aria-label={tr('np_seed')}
         onChange={(e) => setSeed(e.target.value.replace(/\D/g, ''))} disabled={going || !m.runnable} />
       {going ? (
-        <button type="button" className={`rl-btn rl-swap${sure ? ' rl-danger' : ''}`} onMouseLeave={() => setSure(false)}
-          {...press(() => (sure ? stopRun(st.rid).then(() => setSure(false)) : setSure(true)))}>{sure ? tr('np_stop_sure') : tr('np_stop')}</button>
+        sure ? <button type="button" className="rl-btn rl-danger" onMouseLeave={() => setSure(false)}
+          {...press(() => stopRun(st.rid).then(() => setSure(false)))}>{tr('np_stop_sure')}</button>
+          : <IconButton icon="stop" title={tr('np_stop')} {...press(() => setSure(true))} />
       ) : (
-        <button type="button" className="rl-btn np-go" disabled={!m.runnable} title={tr('np_run_hint')} {...press(go)}>{tr('np_run')}</button>
+        <IconButton icon="play" className="np-go" title={tr('np_run_hint')} disabled={!m.runnable} {...press(go)} />
       )}
       {/* The run followed here, ended well with a flat output: on to lilak flow (toss.js), which asks what the file starts from. */}
       <SendLilak always r={st?.done && st.ok && st.output ? { project: s.project, run: st.run, label: st.label,

@@ -12,6 +12,7 @@ import {
   keyed, bare, insert, remove, move, toggle, fromFile, flip, edit, splitPath, condText, withConds, withPlain, copyOf, newPar, newComment, isOff,
   grouped, partsOf, valueOf, flagsOf, docOf,
 } from './rows.js'
+import { RackX, Ico } from 'racklist/iconbutton.jsx'
 
 let clip = []   // copied rows, kept across the files open on this page
 const VIEW_KEY = 'lilak_flow.par.view.v2'   // v2: group became the default, so a saved 'table' from before does not hold it back
@@ -306,10 +307,10 @@ export default function ParamEdit({ flow, ctx, patch, fieldCtx }) {
                 <span key={i} className="av-part">
                   <Wrap className={`av-in value${p ? '' : ' blank'}`} value={p} readOnly={locked} spellCheck={false} autoFocus={p === '' && i === parts.length - 1}
                     onChange={(e) => setParts(parts.map((q, j) => (j === i ? e.target.value : q)))} />
-                  {!locked && <button type="button" className="av-sq" title={tr('av_part_drop')} onClick={() => setParts(parts.filter((_, j) => j !== i))}>×</button>}
+                  {!locked && <RackX title={tr('av_part_drop')} onClick={() => setParts(parts.filter((_, j) => j !== i))} />}
                 </span>
               ))}
-              {!locked && <button type="button" className="av-sq av-plus" title={tr('av_part_add')} onClick={() => setParts([...parts, ''])}>+</button>}
+              {!locked && <button type="button" className="av-sq av-plus rl-key" title={tr('av_part_add')} onClick={() => setParts([...parts, ''])}><Ico name="plus" /></button>}
             </span>
             {cell(r, 'comment', 'grow dim')}
           </>) : (<>
@@ -367,7 +368,7 @@ export default function ParamEdit({ flow, ctx, patch, fieldCtx }) {
                     onClick={() => change(toggle(rows, new Set(ps.map((r) => r._k))))}>#</button> : <span className="av-sq av-hd" />
                 })()}
                 <span className="av-title">{g.name === '#' ? tr('av_comments') : g.name || tr('av_no_group')}</span>
-                {docOf(g.name) && <a className="av-doc" href={docOf(g.name)} target="_blank" rel="noreferrer">doc ↗</a>}
+                {docOf(g.name) && <a className="av-doc" href={docOf(g.name)} target="_blank" rel="noreferrer">doc <Ico name="arrow-square-out" /></a>}
                 <span className="av-tag">{g.rows.length} · {shut.has(g.name) ? tr('av_shut') : tr('av_open')}</span>
               </div>
               {!shut.has(g.name) && g.rows.map(line)}
@@ -380,7 +381,7 @@ export default function ParamEdit({ flow, ctx, patch, fieldCtx }) {
             <div className="av-pgroup">
               <div className="av-row av-band open"><span /><span className="av-no" /><span className="av-sq av-hd" />
                 <span className="av-title">{scope.cls}</span>
-                {docOf(scope.cls) && <a className="av-doc" href={docOf(scope.cls)} target="_blank" rel="noreferrer">doc ↗</a>}
+                {docOf(scope.cls) && <a className="av-doc" href={docOf(scope.cls)} target="_blank" rel="noreferrer">doc <Ico name="arrow-square-out" /></a>}
                 <span className="av-tag">0</span></div>
               <div className="av-say">{tr('av_no_pars')}</div>
             </div>
@@ -450,9 +451,9 @@ function IncludeMark({ file, value, open }) {
   }, [file, value])
   if (!value.trim() || !at || at.state === 'empty') return null
   if (at.state === 'found' && at.id) {
-    return <button type="button" className="av-inc ok" title={tr('av_inc_open', at.path)} onClick={() => open?.(at.id)}>↗</button>
+    return <button type="button" className="av-inc ok" title={tr('av_inc_open', at.path)} onClick={() => open?.(at.id)}><Ico name="arrow-square-out" /></button>
   }
-  if (at.state === 'found') return <span className="av-inc ok" title={tr('av_inc_found', at.path)}>✓</span>
+  if (at.state === 'found') return <span className="av-inc ok" title={tr('av_inc_found', at.path)}><Ico name="check" /></span>
   if (at.state === 'missing') return <span className="av-inc bad" title={tr('av_inc_missing', (at.tried || []).join('\n'))}>!</span>
   return <span className="av-inc" title={tr('av_inc_unknown')}>?</span>
 }

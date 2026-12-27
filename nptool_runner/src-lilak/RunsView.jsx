@@ -5,7 +5,7 @@
  */
 import './strings.js'
 import { useCallback, useEffect, useState } from 'react'
-import { RackTable, RackRow, RackField, RackActions, useColumnWidths, press } from 'racklist'
+import { RackTable, RackRow, RackField, RackActions, useColumnWidths, press, IconButton } from 'racklist'
 import { tr } from 'lilak-ui/i18n.jsx'
 import { listRuns, runConfig, startRun } from './api.js'
 import { ViewerOff, InFiles, OutFile } from './ScriptView.jsx'
@@ -40,7 +40,7 @@ export default function RunsView({ api }) {
   const going = (runs || []).some((r) => r.status === 'reserved')
   useEffect(() => {
     if (!going) return undefined
-    const t = setInterval(look, 5000)
+    const t = setInterval(() => document.hidden || look(), 5000)
     return () => clearInterval(t)
   }, [going, look])
   const { drag, sized } = useColumnWidths('nptool_runner.runs.cols', COLS)
@@ -52,7 +52,7 @@ export default function RunsView({ api }) {
     <div className="np-runs">
       <div className="np-bar">
         <span className="np-tag">{tr('np_runs_count', shown.length)}</span>
-        <button type="button" className="rl-btn" {...press(look)}>{tr('np_runs_again')}</button>
+        <IconButton icon="arrow-clockwise" title={tr('np_runs_again')} {...press(look)} />
       </div>
       <RackTable cols={cols} onDrag={drag('')}>
         {shown.map((r, i) => (
@@ -94,7 +94,7 @@ export function ConfigView({ who, api }) {
   return (
     <div className="rl-edit">
       <RackActions onClose={() => api.closeEdit(`cfg:${who}`)} extra={<>
-        {r ? <button type="button" className="rl-btn" disabled={!script} title={script ? tr('np_replay_hint') : tr('np_no_script')} {...press(replay)}>{tr('np_replay')}</button> : null}
+        {r ? <IconButton icon="repeat" title={script ? tr('np_replay_hint') : tr('np_no_script')} disabled={!script} {...press(replay)} /> : null}
         {r?.exists ? <ViewerOff /> : null}
       </>} />
       <div className="rl-rec">

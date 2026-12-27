@@ -14,7 +14,7 @@ import { BOARD_NEXT } from './toss.jsx'
 import { freshGuide } from './Guide.jsx'
 import { useEffect, useState } from 'react'
 import { useTool, toggleTool, toggleLock, useLocked, toggleCompact, useCompact, useLockTries, useScope } from './toolstate.js'
-import { press } from 'racklist'
+import { press, IconButton } from 'racklist'
 
 /** The editor's top bar: the toolbox, as note has it, and the flow board for a file with a run. */
 function Bar({ f, ctx }) {
@@ -51,20 +51,16 @@ function Bar({ f, ctx }) {
           the tab in sight, and for a file with no run (it has no board). The toolbox is the kit's tool
           button on the right (item.tool). */}
       {ctx?.openTab ? (
-        <button type="button" className="rl-btn av-bar-btn av-flow-btn" disabled={onBoard || !f.flow} title={f.flow ? '' : tr('av_no_board')}
-          onClick={() => ctx.openTab({ id: `flow:${f.id}`, kind: 'view', view: 'flow', who: f.id, label: f.name })}>
-          {tr('av_open_board')}
-        </button>
+        <IconButton icon="flow" className="av-flow-btn" title={tr(f.flow ? 'av_open_board' : 'av_no_board')} disabled={onBoard || !f.flow}
+          onClick={() => ctx.openTab({ id: `flow:${f.id}`, kind: 'view', view: 'flow', who: f.id, label: f.name })} />
       ) : null}
-      <button key={blink} type="button" className={`rl-btn av-bar-btn${locked ? ' on' : ''}${blink ? ' av-blink' : ''}`} aria-pressed={locked} title={tr(locked ? 'av_unlock_hint' : 'av_lock_hint')}
-        {...press(() => toggleLock(f.id))}>{tr(locked ? 'av_unlock' : 'av_lock')}</button>
-      <button type="button" className={`rl-btn av-bar-btn${compact ? ' on' : ''}`} aria-pressed={compact} title={tr(compact ? 'av_full_hint' : 'av_compact_hint')}
-        {...press(toggleCompact)}>{tr(compact ? 'av_full' : 'av_compact')}</button>
+      <IconButton icon={locked ? 'lock-simple-open' : 'lock-simple'} className={`${locked ? ' on' : ''}${blink ? ' av-blink' : ''}`} title={tr(locked ? 'av_unlock_hint' : 'av_lock_hint')} key={blink} aria-pressed={locked}
+        {...press(() => toggleLock(f.id))} />
+      <IconButton icon={compact ? 'note' : 'note-blank'} className={`${compact ? ' on' : ''}`} title={tr(compact ? 'av_full_hint' : 'av_compact_hint')} aria-pressed={compact}
+        {...press(toggleCompact)} />
       {f.flow && guided && ctx?.openEdit ? (
-        <button type="button" className="rl-btn av-bar-btn av-guide-btn" title={scope?.cls ? tr('av_g_hint_cls', scope.cls) : tr(`av_g_hint_${which}`)}
-          onClick={() => { freshGuide(which, f.id); ctx.openEdit({ id: `guide:${which}:${f.id}`, kind: 'guide', who: `${which}|${f.id}`, label: `${tr('av_g_tab')} · ${named}` }) }}>
-          Guide
-        </button>
+        <IconButton icon="book-open" className="av-guide-btn" title={scope?.cls ? tr('av_g_hint_cls', scope.cls) : tr(`av_g_hint_${which}`)}
+          onClick={() => { freshGuide(which, f.id); ctx.openEdit({ id: `guide:${which}:${f.id}`, kind: 'guide', who: `${which}|${f.id}`, label: `${tr('av_g_tab')} · ${named}` }) }} />
       ) : null}
     </>
   )

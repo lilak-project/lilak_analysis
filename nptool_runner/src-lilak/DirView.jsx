@@ -3,6 +3,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 import { load, save, RackTable, RackRow, RackStar, useColumnWidths, isFav, withFav } from 'racklist'
 import { tr } from 'lilak-ui/i18n.jsx'
 import Icon from 'lilak-ui/icons.jsx'
+import { IC_ROW } from 'racklist/iconsize.js'
 import { treeOf, allDirs } from './tree.js'
 import { hitIn, startPick } from './pick.js'
 import { LedgerList } from './Ledgers.jsx'
@@ -58,7 +59,7 @@ export default function DirView({ api }) {
       <RackRow cols={cols} className="av-dirrow rl-hit" onClick={() => flip(d.path)}
         onContextMenu={(e) => { e.preventDefault(); flip(d.path) }}
         cell={{ chk: '', fav: '', num: ++n, name: <span className="av-dname" style={{ paddingLeft: depth * 16 }} aria-expanded={isOpen(d.path)}>
-          <Icon name={isOpen(d.path) ? 'caret-down' : 'caret-right'} size={11} /><Icon name="folder" size={15} /> {d.name}</span>,
+          <Icon name={isOpen(d.path) ? 'caret-down' : 'caret-right'} size={IC_ROW} /><Icon name="folder" size={IC_ROW} /> {d.name}</span>,
           kind: tr('np_dirs_n', d.count), events: '', updated: '' }} />
       {isOpen(d.path) && body(d, depth + 1)}
     </Fragment>
@@ -72,7 +73,7 @@ export default function DirView({ api }) {
         onContextMenu={(e) => { e.preventDefault(); api.openItem(f.id) }}
         cell={{ chk: <input type="checkbox" checked={on} readOnly tabIndex={-1} />, fav: <RackStar on={starred(f)} onToggle={() => star(f)} />, num: ++n,
           name: <span className="av-dname" title={`${f.path}\n${tr('np_dirs_open_hint')}`} style={{ paddingLeft: Math.max(depth, 0) * 16 + (depth >= 0 ? 11 : 0) }}>
-          <Icon name="file" size={15} /> {f.name}
+          <Icon name="file" size={IC_ROW} /> {f.name}
           {withPath && <span className="av-file-path">{f.path.split('/').slice(0, -1).join('/')}/</span>}</span>,
           kind: f.kind, events: f.events ?? '', updated: f.updated }} />
     )

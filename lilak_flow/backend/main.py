@@ -48,7 +48,7 @@ ROOTS = {"lilak": LILAK_PATH, "workspace": WORKSPACE, "nptool_runner": NPTOOL}
 ITEM_SUFFIX = ".mac"
 SKIP_DIRS = {"build", ".git", "node_modules", "data", "meta"}
 FLOW_GROUPS = {"lilak", "LKRun"}          # a file with either is a run: it opens as a flow board
-KEPT = ("tags", "note")                   # what the document keeps for a file
+KEPT = ("tags", "note", "linked")                   # what the document keeps for a file
 MODEL_KEYS = ("nodes", "edges", "class_data", "run_rows", "control_rows", "rows",
               "source_kind", "source_path", "input_file_path")
 
@@ -255,7 +255,7 @@ mount_lang(app)   # a message for a person in the language the page sends (X-Lan
 def items() -> dict:
     doc = DOC.read()
     kept = {r.get("id"): r for r in doc.get("kept") or []}
-    flows = [{**f, **{k: kept.get(f["id"], {}).get(k) or ([] if k == "tags" else "") for k in KEPT}}
+    flows = [{**f, **{k: kept.get(f["id"], {}).get(k) or ("" if k == "note" else []) for k in KEPT}}
              for root in ROOTS for f in scan(root)]
     return {"flows": flows, "settings": doc.get("settings") or {}, "version": doc.get("version")}
 
@@ -278,8 +278,12 @@ def put_items(body: dict = Body(...), me: dict = Depends(manager)):
     for f in body.get("flows") or []:
         if not isinstance(f, dict) or f.get("id") not in known:
             continue
-        rec = {"id": f["id"], "tags": [str(t) for t in f.get("tags") or []], "note": str(f.get("note") or "")}
-        if rec["tags"] or rec["note"]:
+        rec = {"id": f["id"], "tags": [str(t) for t in f.get("tags") or []], "note": str(f.get("note") or ""),
+               # links to other services' records (racklist linked.js); a page from before them sends none: kept
+               "linked": [{k: str(l.get(k) or "") for k in ("svc", "proj", "id", "label")}
+                          for l in f.get("linked", (kept.get(f["id"]) or {}).get("linked")) or []
+                          if isinstance(l, dict) and l.get("svc") and l.get("id")]}
+        if rec["tags"] or rec["note"] or rec["linked"]:
             kept[rec["id"]] = {**kept.get(rec["id"], {}), **rec}
         else:
             kept.pop(rec["id"], None)

@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 import { load, save, RackTable, RackRow, RackStar, useColumnWidths, isFav, withFav } from 'racklist'
 import { tr } from 'lilak-ui/i18n.jsx'
 import Icon from 'lilak-ui/icons.jsx'
+import { IC_ROW } from 'racklist/iconsize.js'
 import { treeOf, allDirs } from './tree.js'
 import { HIDDEN, rootOf } from './api.js'
 import { hitIn, startPick } from './pick.js'
@@ -75,7 +76,7 @@ export default function DirView({ api }) {
       <RackRow cols={cols} className="av-dirrow rl-hit" onClick={() => flip(d.path)}
         onContextMenu={(e) => { e.preventDefault(); flip(d.path) }}
         cell={{ chk: '', fav: '', num: ++n, name: <span className="av-dname" style={{ paddingLeft: depth * 16 }} aria-expanded={isOpen(d.path)}>
-          <Icon name={isOpen(d.path) ? 'caret-down' : 'caret-right'} size={11} /><Icon name="folder" size={15} /> {d.name}</span>,
+          <Icon name={isOpen(d.path) ? 'caret-down' : 'caret-right'} size={IC_ROW} /><Icon name="folder" size={IC_ROW} /> {d.name}</span>,
           count: d.count, updated: '' }} />
       {isOpen(d.path) && body(d, depth + 1)}
     </Fragment>
@@ -90,7 +91,7 @@ export default function DirView({ api }) {
         onContextMenu={(e) => { e.preventDefault(); api.openItem(f.id) }}
         cell={{ chk: <input type="checkbox" checked={on} readOnly tabIndex={-1} />, fav: <RackStar on={starred(f)} onToggle={() => star(f)} />, num: ++n,
           name: <span className="av-dname" title={`${f.path}\n${tr('av_dirs_open_hint')}`} style={{ paddingLeft: Math.max(depth, 0) * 16 + (depth >= 0 ? 11 : 0) }}>
-          <Icon name="file" size={15} /> {f.name}{f.flow ? <span className="av-file-run">{tr('av_has_run')}</span> : null}
+          <Icon name="file" size={IC_ROW} /> {f.name}{f.flow ? <span className="av-file-run">{tr('av_has_run')}</span> : null}
           {withPath && <span className="av-file-path">{f.path.split('/').slice(0, -1).join('/')}/</span>}</span>,
           count: f.count, updated: f.updated }} />
     )
