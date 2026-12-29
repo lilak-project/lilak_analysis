@@ -1,0 +1,30 @@
+{
+  "kind": "rack",
+  "mode": "managed",
+  "label": "si mapping",
+  "start": {
+    "cmd": "sh /app/lilak_analysis/si_mapping/portal-serve.sh {port}",
+    "cwd": "/app/lilak_analysis/si_mapping",
+    "env": {}
+  },
+  "health": "/",
+  "entry": "/",
+  "url": null,
+  "token": null,
+  "identity": {
+    "accepts_portal_token": true,
+    "link_by": "email"
+  },
+  "capabilities": {
+    "multi_project": true,
+    "import_export": true,
+    "tags": "analysis"
+  },
+  "entry_project": "mappings",
+  "autostart": [
+    "mappings"
+  ],
+  "icon": "circuitry",
+  "color": "#14633c",
+  "open": "panel"
+}

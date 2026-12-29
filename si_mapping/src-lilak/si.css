@@ -1,0 +1,94 @@
+/* The mapping's own tab, in rack's sizes and colours; its cards and lines are lilak flow's (flowmap.css). */
+.si-view { color: var(--rk-text); font-size: var(--rk-fs); }
+.si-view h4, .si-import h4 { margin: 12px 0 4px; font-size: var(--rk-fs); font-weight: 600; color: var(--rk-ink); }
+.si-main { flex: 1 1 auto; min-height: 0; display: flex; }
+.si-body { flex: 1 1 auto; min-width: 0; position: relative; overflow: auto; }
+.si-side { flex: 0 0 270px; box-sizing: border-box; overflow: auto; padding: 4px 10px 16px; background: var(--rk-panel); border-left: 1px solid var(--rk-edge); }
+.si-f { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 6px; min-height: var(--rk-bar); border-top: 1px solid var(--rk-line); color: var(--rk-dim); }
+.si-f .rl-in { width: 100%; box-sizing: border-box; }
+.si-side > .rl-btn { margin: 0 0 5px 98px; }
+.si-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
+.si-n { width: 56px; }
+.si-bad { color: var(--rk-danger); }
+.si-ok { color: var(--rk-shared); }
+.si-errs { margin: 4px 0 0; padding: 0; list-style: none; }
+.si-errs li { padding: 3px 0; border-top: 1px solid var(--rk-line); }
+.si-errs .rl-lnk { text-align: left; white-space: normal; }
+
+/* The cards' rows are buttons here. */
+.si-view .av-tbl button.av-row { width: 100%; border: 0; font: inherit; text-align: left; cursor: pointer; color: var(--rk-ink); background: var(--rk-panel); }
+.si-view .av-tbl button.av-head { background: var(--rk-head); }
+.si-view .av-tbl button.av-row + .av-row { border-top: 1px solid var(--rk-line); }
+.si-view .av-tbl button.av-row:hover { background: var(--rk-hover); }
+.si-view .av-tbl button.av-row:focus-visible { outline: 2px solid var(--rk-ink); outline-offset: -2px; }
+.si-view .av-node.si-picked { border-color: var(--rk-ink); box-shadow: 0 0 0 1px var(--rk-ink); z-index: 1; }
+.si-view .av-node.bad { border-color: var(--rk-danger); }
+.si-view .av-node.bad .av-title { color: var(--rk-danger); }
+.si-free { color: var(--rk-mute); font-size: var(--rk-fs-mark); }
+.si-view .av-tbl button.si-ready { background: var(--rk-cite); color: var(--rk-cite-t); }
+.si-ready .si-free { color: inherit; }
+.si-off .av-pt:first-child { text-decoration: line-through; color: var(--rk-mute); }
+.si-view .av-lines path.on { stroke: var(--rk-ink); stroke-width: 2; }
+
+.si-place { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; padding: 12px; min-height: 100%; box-sizing: border-box; }
+.si-place svg { flex: 1 1 420px; min-width: 0; }
+.si-place svg text { text-anchor: middle; dominant-baseline: central; font-size: var(--rk-fs-mark); fill: var(--rk-ink); pointer-events: none; }
+.si-place svg text.si-deg { fill: var(--rk-mute); }
+.si-place svg line, .si-place svg circle { stroke: var(--rk-edge); fill: none; }
+.si-det { cursor: pointer; }
+.si-det path { fill: color-mix(in srgb, #0d9488 26%, var(--rk-panel)); stroke: #0d9488; }
+.si-det.de path { fill: color-mix(in srgb, #b45309 26%, var(--rk-panel)); stroke: #b45309; }
+.si-det:hover path { fill: var(--rk-hover); }
+.si-det.bad path { stroke: var(--rk-danger); stroke-width: 2; }
+.si-det.on path { fill: var(--rk-ink); stroke: var(--rk-ink); }
+.si-det.on text { fill: var(--rk-panel) !important; }
+.si-det rect { fill: color-mix(in srgb, #0d9488 34%, var(--rk-panel)); stroke: #0d9488; }
+.si-det.de rect { fill: color-mix(in srgb, #b45309 40%, var(--rk-panel)); stroke: #b45309; }
+.si-det.loose rect { fill: color-mix(in srgb, #0d9488 9%, var(--rk-panel)); }
+.si-det.de.loose rect { fill: color-mix(in srgb, #b45309 14%, var(--rk-panel)); }
+.si-place .si-det line { stroke: #0d9488; stroke-width: 3; }
+.si-det:hover rect { fill: var(--rk-hover); }
+.si-det.bad rect { stroke: var(--rk-danger); stroke-width: 2; }
+.si-det.mate rect { stroke: var(--rk-ink); stroke-width: 2; }
+.si-det.on rect { fill: var(--rk-ink); stroke: var(--rk-ink); }
+.si-seat { cursor: pointer; }
+.si-seat rect { fill: var(--rk-ground); stroke: var(--rk-edge); stroke-dasharray: 3 3; }
+.si-seat:hover rect { fill: var(--rk-cite); stroke: var(--rk-cite-t); }
+.si-hole { fill: var(--rk-ground); stroke: var(--rk-edge); stroke-dasharray: 3 3; }
+.si-hole.ready { cursor: pointer; }
+.si-hole.ready:hover { fill: var(--rk-cite); stroke: var(--rk-cite-t); }
+.si-rings { flex: 0 1 300px; display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.si-rings .rl-btn { justify-content: flex-start; gap: 6px; }
+
+.si-grid-box { padding: 0 0 10px; }
+.si-grid { border-collapse: collapse; }
+.si-grid th { position: sticky; top: 0; z-index: 1; height: var(--rk-bar); padding: 0 6px; text-align: left; font-weight: 600; background: var(--rk-head); color: var(--rk-ink); white-space: nowrap; }
+.si-grid td { height: var(--rk-row); padding: 0 2px; border: 1px solid var(--rk-line); background: var(--rk-panel); white-space: nowrap; }
+.si-grid td > span:not([class]) { padding: 0 4px; color: var(--rk-dim); }
+.si-grid .rl-in { width: 100%; box-sizing: border-box; border-color: transparent; background: transparent; }
+.si-grid .rl-in:hover, .si-grid .rl-in:focus { border-color: var(--rk-edge); }
+.si-grid td.n { color: var(--rk-mute); text-align: right; }
+.si-grid td.n button { width: 100%; min-width: 30px; height: 100%; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.si-grid tr.on td { background: var(--rk-cite); }
+.si-grid tr.bad td.n { color: var(--rk-danger); font-weight: 700; }
+.si-table { padding: 0 12px; }
+
+.si-ch { padding: 4px 12px 16px; }
+.si-aget { display: flex; align-items: center; gap: 1px; margin-bottom: 2px; }
+.si-aget > span { flex: 0 0 60px; font-size: var(--rk-fs-sub); color: var(--rk-dim); }
+.si-aget i { flex: 0 1 12px; min-width: 5px; height: 16px; background: var(--rk-line); }
+.si-aget i.f { background: repeating-linear-gradient(135deg, var(--rk-line) 0 2px, var(--rk-edge) 2px 4px); }
+.si-aget i.j { background: #0d9488; cursor: pointer; }
+.si-aget i.o { background: #b45309; cursor: pointer; }
+.si-aget i.odd { opacity: .6; }
+.si-aget i.on { background: var(--rk-ink); opacity: 1; }
+.si-aget i.hit { outline: 2px solid var(--rk-danger); outline-offset: 1px; opacity: 1; }
+
+.si-file { border-bottom: 1px solid var(--rk-edge); }
+.si-file summary { padding: 6px 12px; cursor: pointer; background: var(--rk-head); font-family: var(--font-mono); }
+.si-file pre { margin: 0; padding: 8px 12px; max-height: 60vh; overflow: auto; font-size: var(--rk-fs-sub); tab-size: 12; }
+.si-import { padding: 12px; }
+.si-dir { display: flex; align-items: center; gap: 10px; min-height: var(--rk-bar); border-top: 1px solid var(--rk-line); }
+@media (max-width: 760px) { .si-main { flex-direction: column; overflow: auto; } .si-body { flex: 0 0 60vh; } .si-side { flex: none; border-left: 0; border-top: 1px solid var(--rk-edge); } }
+/* The wire leaves from the head itself: its dot on the edge. */
+.si-view .av-head > .av-dot.r { right: 0; }
