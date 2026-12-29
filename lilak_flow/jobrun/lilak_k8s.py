@@ -12,6 +12,7 @@ because a restart of the portal sends it to everything it started (--attach find
 Once a job is over the log's last line is "[k8s] end CODE" (lilak flow reads a run's end from it).
 Set on the server, not in the code: LILAK_K8S_NAMESPACE (the namespace; unset = no Kubernetes) and
 LILAK_K8S_HOME_NODE (the server a file outside /data runs on, since only /data is on every server).
+Where the NAS is mounted at /nas (on every server alike), a job gets it too: data_raw may link there.
 Python 3.8, the standard library only.
 """
 import argparse, json, os, re, signal, subprocess, sys, time
@@ -20,7 +21,17 @@ NS = os.environ.get("LILAK_K8S_NAMESPACE", "")
 HOME_NODE = os.environ.get("LILAK_K8S_HOME_NODE", "")
 IMAGE = "docker.io/library/ubuntu@sha256:8feb4d8ca5354def3d8fce243717141ce31e2c428701f6682bd2fafe15388214"  # ubuntu:20.04 by digest (a server may hold it without the tag); the programs are the server's /usr and /data/software
 SETUP = "/data/software/setup.sh"
+NAS = "/nas"
 KEY_RX = re.compile(r"(?:[a-z0-9.-]+/)?[A-Za-z0-9][A-Za-z0-9_.-]{0,62}")
+
+
+def nas_here(table="/proc/mounts"):
+    """Is the NAS mounted here? From the mount table: a look at the folder itself would hang with a NAS that is away."""
+    try:
+        with open(table) as f:
+            return any(ln.split()[1] == NAS for ln in f)
+    except OSError:
+        return False
 
 
 def k(*a, **kw):
@@ -49,6 +60,8 @@ def job(path, mode, env, cpu, memory, node, labels=None, notes=None):
     # cd here, not workingDir: that is entered as root, which the shared /data refuses in a private folder
     line = 'cd %s && source %s >/dev/null; root -l -b -q "$LILAK_PATH/macros/run_lilak.C(\\"%s\\",0,%d)"' % (folder, SETUP, path, mode == "run")
     mounts = [("/usr", True), ("/etc/alternatives", True), ("/etc/fonts", True), ("/etc/passwd", True), ("/etc/group", True), ("/data", False)]
+    if nas_here():
+        mounts.append((NAS, False))
     if not folder.startswith("/data/"):
         mounts.append((folder, False))
     vols = [{"name": "v%d" % i, "hostPath": {"path": p}} for i, (p, _) in enumerate(mounts)]
@@ -179,7 +192,16 @@ def check():
     assert {"name": "RUN", "value": "3"} in c["env"] and c["resources"]["requests"]["memory"] == "4Gi"
     assert j["spec"]["template"]["metadata"]["labels"]["lilak/from"] == "lilak-flow"
     assert job("/data/x/a.mac", "run", {}, "1", "4Gi", "")["spec"]["template"]["spec"]["nodeSelector"] == {}
-    assert len(job("/home/u/a.mac", "init", {}, "1", "4Gi", "n")["spec"]["template"]["spec"]["volumes"]) == 7
+    global nas_here
+    real_nas = nas_here
+    assert not real_nas("/no/such/table") and not real_nas(os.devnull)
+    for there, more in ((False, []), (True, [NAS])):
+        nas_here = lambda: there
+        for f, own in (("/home/u/a.mac", ["/home/u"]), ("/data/x/a.mac", [])):
+            s = job(f, "init", {}, "1", "4Gi", "n")["spec"]["template"]["spec"]
+            assert [v["hostPath"]["path"] for v in s["volumes"]][5:] == ["/data"] + more + own
+            assert [m["mountPath"] for m in s["containers"][0]["volumeMounts"]][5:] == ["/data"] + more + own
+    nas_here = real_nas
     for bad in (("/a/../b.mac", "run", {}), ('/a/b".mac', "run", {}), ("/a/b.mac;ls", "run", {}), ("/a/b.mac", "x", {}), ("/a/b.mac", "run", {"A B": "1"})):
         try:
             job(*bad, "1", "4Gi", "n")
